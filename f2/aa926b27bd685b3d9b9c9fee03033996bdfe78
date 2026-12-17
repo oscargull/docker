@@ -1,0 +1,123 @@
+README.es.md
+  s_3d29ce70929541::t_b25b564b26438e 1-123
+searxng/config/settings.yml.example
+  s_3d29ce70929541::t_277f31ca772dc4 1-2843
+penpot/.env.example
+  s_3d29ce70929541::t_6efd8d193f4119 1-7
+manatan/data/manatan/server.conf.example
+  s_3d29ce70929541::t_7852ec1ca63e0c 1-78
+docker-compose.dashboard.yml
+  s_3d29ce70929541::t_3aa3f61624eb46 1-277
+wger/config/redis.conf.example
+  s_3d29ce70929541::t_5c67bb63d84e6c 1-2359
+neodb/.env.example
+  s_3d29ce70929541::t_04637a35399424 1-246
+firefly-iii/.db.env.example
+  s_3d29ce70929541::t_e81b13c05339cc 1-4
+forgejo/data/gitea/conf/app.ini.example
+  s_3d29ce70929541::t_780adb8d774360 1-62
+radarr/data/config.xml.example
+  s_3d29ce70929541::t_eadf0256abf427 1-19
+tandoor/.env.example
+  s_3d29ce70929541::t_9338761da95ad6 1-25
+.env.example
+  s_3d29ce70929541::t_dd2558b935f0dd 1-121
+sonarr/data/config.xml.example
+  s_3d29ce70929541::t_0f1b6ab541ff77 1-19
+nitter/config/sessions.jsonl.example
+  s_3d29ce70929541::t_10e5fe5a9aa443 1
+slskd/slskd.yml.example
+  s_3d29ce70929541::t_bb785b0a96c0ac 1-303
+paperless-ngx/.env.example
+  s_3d29ce70929541::t_dd7a1ded51d25c 1-46
+qbittorrent/data/qBittorrent/categories.json
+  s_3d29ce70929541::t_812eeaf8cb100c 1-8
+homepage/config/widgets.yaml
+  s_3d29ce70929541::t_346bb8aef6a637 1-17
+wger/config/powersync/powersync.yaml.example
+  s_3d29ce70929541::t_dedd9a3a7654e7 1-80
+nitter/config/nitter.conf.example
+  s_3d29ce70929541::t_e0d917e81b02b0 1-46
+docker-compose.media.yml
+  s_3d29ce70929541::t_d617e338157885 1-883
+homepage/config/services.yaml
+  s_3d29ce70929541::t_31013f9848bf83 1-323
+homepage/config/settings.yaml
+  s_3d29ce70929541::t_de11aeff06c083 1-35
+qbittorrent/data/qBittorrent/qBittorrent.conf.example
+  s_3d29ce70929541::t_23e3f28d76fe53 1-61
+homepage/config/docker.yaml
+  s_3d29ce70929541::t_06e353e0a73f03 1-10
+homepage/config/bookmarks.yaml
+  s_3d29ce70929541::t_05e2f86c2a3a4c 1-18
+romm/data/config.yml
+  s_3d29ce70929541::t_53c55afd4e87f8 1-101
+README.md
+  s_3d29ce70929541::t_ee3421ae8dbee5 1-123
+koillection/.env.example
+  s_3d29ce70929541::t_0f60208b9772c7 1-47
+searxng/.env.example
+  s_3d29ce70929541::t_1c0a013832c491 1-15
+affine/config/config.json.example
+  s_3d29ce70929541::t_8874ae8f622cd6 1-14
+beets/data/config.yaml
+  s_3d29ce70929541::t_10b9d3d63535ce 1-63
+docker-compose.personal.yml
+  s_3d29ce70929541::t_dcd9696a6e9459 1-1254
+wger/config/powersync/sync_rules.yaml
+  s_3d29ce70929541::t_050a0a6a990a02 1-143
+.gitignore
+  s_3d29ce70929541::t_fcaf3fcb400938 1-26
+wger/config/nginx.conf.example
+  s_3d29ce70929541::t_dd19dacc08b5f2 1-83
+docker-compose.archival.yml
+  s_3d29ce70929541::t_8cac7a8c947258 1-909
+seerr/config/settings.json.example
+  s_3d29ce70929541::t_12b4a6860646ea 1-280
+beets/data/beets.sh
+  s_3d29ce70929541::t_e853750a1f4d7c 1-27
+firefly-iii/.env.example
+  s_3d29ce70929541::t_fb612310de30da 1-339
+redlib/.env.example
+  s_3d29ce70929541::t_7d490311d78a3d 1-7
+komf/config/application.yml.example
+  s_3d29ce70929541::t_c66d7f0ff79087 1-27
+jackett/data/Jackett/ServerConfig.json.example
+  s_3d29ce70929541::t_fde7826ad15e13 1-27
+ttrss/.env.example
+  s_3d29ce70929541::t_52b25cdb7e4770 1-47
+bazarr/data/config/config.yaml.example
+  s_3d29ce70929541::t_33f23411fdc5e1 1-345
+snipeit/.env.example
+  s_3d29ce70929541::t_619777016aa0d9 1-244
+immich/.env.example
+  s_3d29ce70929541::t_f90ea2487bd0bd 1-24
+homepage/config/kubernetes.yaml
+  s_3d29ce70929541::t_1644c025f24065 1-2
+kavita/config/appsettings.json.example
+  s_3d29ce70929541::t_496e6d4fc70907 1-15
+wger/config/prod.env.example
+  s_3d29ce70929541::t_059d5f56f67b06 1-215
+homepage/config/proxmox.yaml.example
+  s_3d29ce70929541::t_f5f09d76a1691d 1-5
+lazylibrarian/data/config.ini.example
+  s_3d29ce70929541::t_1c103847043a92 1-40
+invidious/init-invidious-db.sh
+  s_3d29ce70929541::t_f98615f8aa76d0 1-12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f2aa926b27bd685b3d9b9c9fee03033996bdfe78",
+  "prompts": {},
+  "sessions": {
+    "s_3d29ce70929541": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3a9e1b8d-ff07-4544-b992-229f2d37577c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "oscargull <oscar@gullon.org>"
+    }
+  }
+}
