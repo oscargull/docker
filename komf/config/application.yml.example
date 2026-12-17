@@ -1,0 +1,27 @@
+komga:
+  baseUri: "http://komga:25600"
+  komgaUser: "changeme"
+  komgaPassword: "changeme"
+  metadataUpdate:
+    default:
+      bookCovers: true
+      seriesCovers: true
+      postProcessing:
+        orderBooks: true
+database:
+  file: "/config/database.sqlite"
+metadataProviders:
+  malClientId: "changeme"
+  defaultProviders:
+    mangaUpdates:
+      priority: 1
+      enabled: true
+    mal:
+      priority: 3
+      enabled: true
+    aniList:
+      priority: 2
+      enabled: true
+  mangabakaDatabaseDir: "/config/mangabaka"
+notifications:
+  templatesDirectory: "/config"

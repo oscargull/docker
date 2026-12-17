@@ -1,0 +1,35 @@
+# https://gethomepage.dev/configs/settings/
+title: Cajita
+language: es
+theme: dark
+color: slate
+headerStyle: clean
+statusStyle: dot
+target: _blank
+useEqualHeights: true
+
+layout:
+  Documentos y notas:
+    style: row
+    columns: 4
+  Día a día:
+    style: row
+    columns: 5
+  Vídeo, música y fotos:
+    style: row
+    columns: 4
+  Lectura:
+    style: row
+    columns: 5
+  Feeds y frontends:
+    style: row
+    columns: 4
+  Descargas:
+    style: row
+    columns: 5
+  Sincronización:
+    style: row
+    columns: 4
+  Infraestructura:
+    style: row
+    columns: 5

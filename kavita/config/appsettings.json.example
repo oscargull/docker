@@ -1,0 +1,15 @@
+{
+  "TokenKey": "changeme",
+  "Port": 5000,
+  "IpAddresses": "",
+  "BaseUrl": "/",
+  "Cache": 75,
+  "AllowIFraming": false,
+  "OpenIdConnectSettings": {
+    "Authority": "",
+    "ClientId": "changeme",
+    "Secret": "",
+    "CustomScopes": [],
+    "Enabled": false
+  }
+}

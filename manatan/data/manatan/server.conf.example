@@ -1,0 +1,78 @@
+# Network
+server.ip = "0.0.0.0" # default: "0.0.0.0"
+server.port = 4567 # default: 4567 ; range: [1, 65535]
+
+# Proxy
+server.socksProxyEnabled = false # default: false
+server.socksProxyVersion = 5 # default: 5 ; range: [4, 5]
+server.socksProxyHost = "" # default: ""
+server.socksProxyPort = "" # default: ""
+server.socksProxyUsername = "" # default: ""
+server.socksProxyPassword = "" # default: ""
+
+# Downloader
+server.downloadAsCbz = false # default: false
+server.downloadsPath = "" # default: ""
+server.autoDownloadNewChapters = false # default: false
+server.excludeEntryWithUnreadChapters = true # default: true ; Exclude entries with unread chapters from auto-download
+server.autoDownloadNewChaptersLimit = 0 # default: 0 ; range: [0, +∞] ; 0 == disabled ; Maximum number of new chapters to auto-download
+server.autoDownloadIgnoreReUploads = false # default: false ; Ignore re-uploaded chapters from auto-download
+server.downloadConversions = {}
+ # default: {} ; map input mime type to conversion information, or "default" for others
+# server.downloadConversions."image/webp" = {
+#   target = "image/jpeg"   # image type to convert to, can also be a url to an external server
+#   compressionLevel = 0.8  # quality in range [0,1], leave away to use default compression
+# }
+server.serveConversions = {}
+ # default: {} ; map input mime type to conversion information, or "default" for others
+# server.serveConversions."image/webp" = {
+#   target = "image/jpeg"   # image type to convert to, can also be a url to an external server
+#   compressionLevel = 0.8  # quality in range [0,1], leave away to use default compression
+# }
+
+# Extension/Source
+server.extensionRepos = [] # default: [] ; example: ["https://github.com/MY_ACCOUNT/MY_REPO/tree/repo"]
+server.maxSourcesInParallel = 6 # default: 6 ; range: [1, 20] ; How many different sources can do requests (library update, downloads) in parallel. Library update/downloads are grouped by source and all manga of a source are updated/downloaded synchronously
+server.animeExtensionRepos = [] # default: [] ; example: ["https://github.com/MY_ACCOUNT/MY_REPO/tree/repo"]
+
+# Library updates
+server.excludeUnreadChapters = true # default: true
+server.excludeNotStarted = true # default: true
+server.excludeCompleted = true # default: true
+server.globalUpdateInterval = 12.0 # default: 12.0 ; range: [6.0, +∞] ; 0.0 == disabled ; Time in hours
+server.updateMangas = false # default: false ; Update manga metadata and thumbnail along with the chapter list update during the library update.
+
+# Authentication
+server.authUsername = "" # default: ""
+server.authPassword = "" # default: ""
+server.authMode = NONE # default: NONE ; options: NONE, BASIC_AUTH, SIMPLE_LOGIN, UI_LOGIN
+server.jwtAudience = "changeme"
+server.jwtTokenExpiry = "5m" # default: 5m ; range: [0s, +∞]
+server.jwtRefreshExpiry = "changeme"
+
+# Misc
+server.debugLogsEnabled = false # default: false
+server.maxLogFiles = 31 # default: 31 ; range: [0, +∞] ; The max number of days to keep files before they get deleted
+server.maxLogFileSize = "10mb" # default: "10mb" ; Maximum log file size - values: 1 (bytes), 1KB (kilobytes), 1MB (megabytes), 1GB (gigabytes)
+server.maxLogFolderSize = "100mb" # default: "100mb" ; Maximum log folder size - values: 1 (bytes), 1KB (kilobytes), 1MB (megabytes), 1GB (gigabytes)
+
+# Local source
+server.localSourcePath = "" # default: ""
+server.localAnimeSourcePath = "" # default: ""
+
+# Cloudflare
+server.flareSolverrEnabled = false # default: false
+server.flareSolverrUrl = "http://localhost:8191" # default: "http://localhost:8191"
+server.flareSolverrTimeout = 60 # default: 60 ; range: [0, +∞] ; Time in seconds
+server.flareSolverrSessionName = "suwayomi" # default: "suwayomi"
+server.flareSolverrSessionTtl = 15 # default: 15 ; range: [0, +∞] ; Time in minutes
+server.flareSolverrAsResponseFallback = false # default: false
+server.iosCloudflareBypassEnabled = true # default: true ; Use the native iOS changeme bridge for Cloudflare-protected sources
+server.iosUserAgentMode = "DEFAULT" # default: "DEFAULT" ; User agent profile for native iOS source requests
+server.iosReceiveTimeoutSeconds = 30 # default: 30 ; range: [5, 600] ; Time in seconds for native iOS source request timeout
+
+# KOReader sync
+server.koreaderSyncChecksumMethod = BINARY # default: BINARY ; options: BINARY, FILENAME
+server.koreaderSyncPercentageTolerance = 1.0E-15 # default: 1.0E-15 ; range: [1.0E-15, 1.0] ; Absolute tolerance for progress comparison
+server.koreaderSyncStrategyForward = PROMPT # default: PROMPT ; Strategy to apply when remote progress is newer than local. ; options: PROMPT, KEEP_LOCAL, KEEP_REMOTE, DISABLED
+server.koreaderSyncStrategyBackward = DISABLED # default: DISABLED ; Strategy to apply when remote progress is older than local. ; options: PROMPT, KEEP_LOCAL, KEEP_REMOTE, DISABLED

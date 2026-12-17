@@ -1,0 +1,26 @@
+# real files: only their .example twins are committed
+.env
+.env.*
+!*.example
+/affine/config/config.json
+/bazarr/data/config/config.yaml
+/firefly-iii/.db.env
+/forgejo/data/gitea/conf/app.ini
+/homepage/config/proxmox.yaml
+/jackett/data/Jackett/ServerConfig.json
+/kavita/config/appsettings.json
+/komf/config/application.yml
+/lazylibrarian/data/config.ini
+/manatan/data/manatan/server.conf
+/nitter/config/nitter.conf
+/nitter/config/sessions.jsonl
+/qbittorrent/data/qBittorrent/qBittorrent.conf
+/radarr/data/config.xml
+/searxng/config/settings.yml
+/seerr/config/settings.json
+/slskd/slskd.yml
+/sonarr/data/config.xml
+/wger/config/nginx.conf
+/wger/config/powersync/powersync.yaml
+/wger/config/prod.env
+/wger/config/redis.conf

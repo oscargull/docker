@@ -1,0 +1,1254 @@
+services:
+
+  #nextcloud
+  #immich
+  #radicale
+  #wger
+  #tandoor
+  #paperless
+
+  #anytype sync
+  #joplin web-dav
+
+
+  syncthing:
+    image: lscr.io/linuxserver/syncthing:latest
+    container_name: syncthing
+    environment:
+      - PUID=${UID}
+      - PGID=${GID}
+      - TZ=Europe/Madrid
+    volumes:
+      - ${HOME_DIR}/docker/syncthing/config:/config
+      - ${STORAGE_DRIVE}/Creative/Audio:/audio
+      - ${STORAGE_DRIVE}/Creative/Art:/art
+      - ${HOME_DIR}/health/data/gadgetbridge_db:/gadgetbridge_db
+      - ${STORAGE_DRIVE}/Documents/org:/org
+      - ${STORAGE_DRIVE}/Documents/Obsidian:/obsidian
+    ports:
+      - 8384:8384
+      - 22000:22000/tcp
+      - 22000:22000/udp
+      - 21027:21027/udp
+    restart: unless-stopped
+
+
+  qdrant:
+    container_name: qdrant
+    image: qdrant/qdrant:latest
+    restart: unless-stopped
+    ports:
+      - "6333:6333"   # bind to localhost; reach it remotely via Tailscale/SSH, not the public internet
+    volumes:
+      - ${HOME_DIR}/docker/qdrant/storage:/qdrant/storage
+      - ${STORAGE_DRIVE}/Documents/org:/org
+      - ${STORAGE_DRIVE}/Documents/Obsidian:/obsidian
+
+
+  koreader-webdav:
+    container_name: koreader-webdav
+    image: ugeek/webdav:arm
+    restart: always
+    ports:
+      - 9060:80
+    environment:
+      - USERNAME=koreader
+      - PASSWORD=${JOPLIN_PASSWORD}
+      - TZ= Europe/Madrid
+      - UDI=${UID}
+      - GID=${GID}
+    volumes:
+      - ${STORAGE_DRIVE}/Documents/Notes/koreader:/media
+
+
+
+  gadgetbridge-webdav:
+    container_name: gadgetbridge-webdav
+    image: ugeek/webdav:arm
+    restart: always
+    ports:
+      - 9050:80
+    environment:
+      - USERNAME=gadgetbridge
+      - PASSWORD=${JOPLIN_PASSWORD}
+      - TZ=Europe/Madrid
+      - UDI=${UID}
+      - GID=${GID}
+    volumes:
+      - ${HOME_DIR}/health/data:/media
+
+
+  joplin-webdav:
+    container_name: joplin-webdav
+    image: ugeek/webdav:arm
+    restart: always
+    ports:
+      - 9091:80
+    environment:
+      - USERNAME= joplin
+      - PASSWORD= ${JOPLIN_PASSWORD}
+      - TZ= Europe/Madrid
+      - UDI=${UID}
+      - GID=${GID}
+    volumes:
+      - ${STORAGE_DRIVE}/Documents/Notes/joplin:/media
+
+
+  zotero-webdav:
+    container_name: zotero-webdav
+    image: ugeek/webdav:arm
+    restart: always
+    ports:
+      - 9093:80
+    environment:
+      - USERNAME= zotero
+      - PASSWORD= ${ZOTERO_PASSWORD}
+      - TZ=Europe/Madrid
+      - UDI=${UID}
+      - GID=${GID}
+    volumes:
+      - ${STORAGE_DRIVE}/Library/zotero:/var/lib/dav
+    networks:
+      - proxy
+    labels:
+      - "traefik.enable=true"
+
+      - "traefik.http.routers.zotero.rule=Host(`zotero.local`)"
+      - "traefik.http.routers.zotero.entrypoints=web"
+      - "traefik.http.services.zotero.loadbalancer.server.port=80"
+
+  mytabs:
+    container_name: mytabs
+    image: louislam/its-mytabs:1
+    ports:
+    # Host Port:Container Port
+      - "47777:47777"
+    volumes:
+    # Host Path:Container Path
+      - ${HOME_DIR}/docker/mytabs/data:/app/data
+    restart: unless-stopped
+    networks:
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.mytabs.rule=Host(`guitar.${DOMAIN}`)"
+      - "traefik.http.routers.mytabs.entrypoints=web"
+      - "traefik.http.services.mytabs.loadbalancer.server.port=47777"
+
+
+  manatan:
+    container_name: manatan
+    image: ghcr.io/kolbyml/manatan:latest
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    #image: manatan:local 
+    #network_mode: "container:gluetun-media"
+    environment:
+      - TZ=${TZ}
+      #- FLARESOLVERR_ENABLED=false
+      #- FLARESOLVERR_URL=http://flaresolverr:8191
+      #- MANATAN_HEADLESS=true
+      - MANATAN_HOST=0.0.0.0
+      #- MANATAN_PORT=4567
+      #- MANATAN_MEDIA_PORT=4568
+      #- MANATAN_JOBS_PORT=4570
+    ports:
+      - 4568:4568
+      - 4567:4567
+    networks:
+      - media
+    restart: unless-stopped
+    volumes:
+      - ${HOME_DIR}/docker/manatan/data/Tachidesk:/home/manatan/.local/share/Tachidesk
+      - ${HOME_DIR}/docker/manatan/data/manatan:/home/manatan/.local/share/manatan
+    
+  manatan-init:
+    image: busybox
+    command: sh -c "mkdir -p /data/Tachidesk /data/manatan && chown -R 1000:1000 /data"
+    user: root
+    volumes:
+      - ${HOME_DIR}/docker/manatan/data:/data
+
+
+  snipeit:
+    container_name: snipeit
+    image: snipe/snipe-it:latest
+    restart: unless-stopped
+    volumes:
+   #   - ${HOME_DIR}/docker/snipeit/data:/var/lib/snipeit
+      - ${STORAGE_DRIVE}/Software/snipeit:/var/lib/snipeit #appdata + uploads
+    ports:
+      - "7776:80"
+    depends_on:
+      snipeit-db:
+        condition: service_healthy
+        restart: true
+    environment:
+      - PUID=${UID}
+      - PGID=${GID}
+    env_file:
+      - ${HOME_DIR}/docker/snipeit/.env
+
+  snipeit-db:
+    container_name: snipeit-db
+    image: mariadb:11.4.7
+    restart: unless-stopped
+    volumes:
+      - ${HOME_DIR}/docker/snipeit/db_data:/var/lib/mysql
+    environment:
+      MYSQL_DATABASE: snipeit
+      MYSQL_USER: snipeit
+      MYSQL_PASSWORD: ${SNIPEIT_DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${SNIPEIT_DB_PASSWORD}
+    healthcheck:
+      # https://mariadb.com/kb/en/using-healthcheck-sh/#compose-file-example
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+
+  
+  immich-server:
+    container_name: immich-server
+    image: ghcr.io/immich-app/immich-server:release
+    volumes:
+      - ${STORAGE_DRIVE}/Images/General:/data
+      - /etc/localtime:/etc/localtime:ro
+    env_file:
+      - ${HOME_DIR}/docker/immich/.env
+    ports:
+      - '2283:2283'
+    depends_on:
+      - immich-cache
+      - immich-db
+    restart: always
+    healthcheck:
+      disable: false
+
+
+
+
+
+
+
+  immich-cache:
+    container_name: immich-cache
+   # env_file: ${HOME_DIR}/docker/immich/.env
+    image: docker.io/valkey/valkey:9@sha256:546304417feac0874c3dd576e0952c6bb8f06bb4093ea0c9ca303c73cf458f63
+    healthcheck:
+      test: redis-cli ping || exit 1
+    restart: always
+
+  immich-db:
+    #env_file: ${HOME_DIR}/docker/immich/.env
+    container_name: immich-db
+    image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23
+    environment:
+      POSTGRES_PASSWORD: ${IMMICH_DB_PASSWORD}
+      POSTGRES_USER: postgres
+      POSTGRES_DB: immich
+      POSTGRES_INITDB_ARGS: '--data-checksums'
+      # Uncomment the DB_STORAGE_TYPE: 'HDD' var if your database isn't stored on SSDs
+      DB_STORAGE_TYPE: 'HDD' #sd card
+    volumes:
+      - ${HOME_DIR}/docker/immich/pg_data:/var/lib/postgresql/data
+    shm_size: 128mb
+    restart: always
+    healthcheck:
+      disable: false
+
+
+
+
+
+
+
+
+
+
+
+  
+  gotenberg:
+    container_name: paperless-gotenberg
+    image: docker.io/gotenberg/gotenberg:8
+    restart: unless-stopped
+    command:
+      - "gotenberg"
+      - "--chromium-disable-javascript=true"
+      - "--chromium-allow-list=file:///tmp/.*"
+    labels:
+      - "traefik.enable=false"
+
+  tika:
+    container_name: paperless-tika
+    image: docker.io/apache/tika:3.3.1.0
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=false"
+
+
+  paperless-cache:
+    container_name: paperless-cache
+    image: docker.io/library/redis:7
+    restart: unless-stopped
+    volumes:
+      - ${HOME_DIR}/docker/paperless-ngx/redis_data:/data
+
+  paperless-db:
+    container_name: paperless-db
+    image: docker.io/library/postgres:18
+    restart: unless-stopped
+    volumes:
+      - ${HOME_DIR}/docker/paperless-ngx/pg_data:/var/lib/postgresql
+    environment:
+      POSTGRES_DB: paperless
+      POSTGRES_USER: paperless
+      POSTGRES_PASSWORD: ${PAPERLESS_DB_PASSWORD}
+
+
+  paperless-web:
+    container_name: paperless-web
+    image: ghcr.io/paperless-ngx/paperless-ngx:latest
+    restart: unless-stopped
+    depends_on:
+      - paperless-db
+      - paperless-cache
+      - gotenberg
+      - tika
+    ports:
+      - "8009:8000"
+    volumes:
+      - ${HOME_DIR}/docker/paperless-ngx/data:/usr/src/paperless/data
+      - ${STORAGE_DRIVE}/Documents/paperless/:/usr/src/paperless/media
+      - ${HOME_DIR}/docker/paperless-ngx/export:/usr/src/paperless/export
+      - ${HOME_DIR}/docker/paperless-ngx/consume:/usr/src/paperless/consume
+    env_file: ${HOME_DIR}/docker/paperless-ngx/.env
+    environment:
+      PAPERLESS_REDIS: redis://paperless-cache:6379
+      PAPERLESS_DBHOST: paperless-db
+    networks:
+      - proxy
+      - default
+    labels:
+      - "traefik.enable=true"
+
+      - "traefik.http.routers.paperless.rule=Host(`docs.${DOMAIN}`)"
+      - "traefik.http.routers.paperless.entrypoints=web"
+      - "traefik.http.services.paperless.loadbalancer.server.port=8000"
+
+
+  radicale:
+    image: tomsquest/docker-radicale
+    container_name: radicale
+    ports:
+      - 5232:5232
+    init: true
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - SETUID
+      - SETGID
+      - CHOWN
+      - KILL
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          pids: 50
+    healthcheck:
+      test: curl -f http://127.0.0.1:5232 || exit 1
+      interval: 30s
+      retries: 3
+    restart: unless-stopped
+    volumes:
+      - ${HOME_DIR}/docker/radicale/data:/data
+    networks:
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.radicale.rule=Host(`agenda.${DOMAIN}`)"
+      - "traefik.http.routers.radicale.entrypoints=web"
+      - "traefik.http.services.radicale.loadbalancer.server.port=5232"
+
+
+
+  nutritrace:
+    image: ghcr.io/traceapps/nutritrace:latest
+    container_name: nutritrace
+    ports:
+      - "3009:3001"
+    volumes:
+      - ${HOME_DIR}/docker/nutritrace/data/db:/data/db
+      - ${HOME_DIR}/docker/data/uploads:/data/uploads
+    environment:
+      - DB_PATH=/data/db/nutritrace.db
+      - UPLOADS_PATH=/data/uploads
+      - JWT_SECRET=${NUTRITRACE_JWT_SECRET}
+      - INSECURE_COOKIES=1
+      # OIDC_ISSUER=https://auth.example.com  # optional single-provider SSO
+    restart: unless-stopped
+    networks:
+      - home
+      - proxy
+    labels:
+      - "traefik.enable=true"
+
+      - "traefik.http.routers.nutritrace.rule=Host(`track.${DOMAIN}`)"
+      - "traefik.http.routers.nutritrace.entrypoints=web"
+      - "traefik.http.services.nutritrace.loadbalancer.server.port=3001"
+
+
+
+
+
+
+
+
+  mealie:
+    image: ghcr.io/mealie-recipes/mealie:v3.22.0 
+    container_name: mealie
+    restart: always
+    networks:
+      - home
+    ports:
+        - "9925:9000" 
+    deploy:
+      resources:
+        limits:
+          memory: 1000M 
+    volumes:
+      - ${HOME_DIR}/docker/mealie/data:/app/data/
+    environment:
+      # Set Backend ENV Variables Here
+      ALLOW_SIGNUP: "false"
+      PUID: ${UID}
+      PGID: ${GID}
+      TZ: ${TZ}
+      #BASE_URL: http
+      # Database Settings
+      DB_ENGINE: postgres
+      POSTGRES_USER: mealie
+      POSTGRES_PASSWORD: ${MEALIE_DB_PASSWORD}
+      POSTGRES_SERVER: mealie-db
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: mealie
+    depends_on:
+      mealie-db:
+        condition: service_healthy
+
+  mealie-db:
+    container_name: mealie-db
+    image: postgres:17
+    restart: always
+    networks:
+      - home
+    volumes:
+      - ${HOME_DIR}/docker/mealie/pgdata:/var/lib/postgresql/data
+    environment:
+      POSTGRES_PASSWORD: ${MEALIE_DB_PASSWORD}
+      POSTGRES_USER: mealie
+      PGUSER: mealie
+      POSTGRES_DB: mealie
+    healthcheck:
+      test: ["CMD", "pg_isready"]
+      interval: 60s
+      timeout: 40s
+      retries: 6
+
+#  tandoor-db:
+#    container_name: tandoor-db
+#    restart: unless-stopped
+#    image: postgres:16-alpine
+#    volumes:
+#      - ${HOME_DIR}/docker/tandoor/pg_data:/var/lib/postgresql/data
+#    env_file:
+#      - ${HOME_DIR}/docker/tandoor/.env
+#    networks:
+#      - tandoor
+
+#  tandoor-web:
+#    container_name: tandoor-web
+#    restart: unless-stopped
+#    image: vabene1111/recipes
+#    env_file:
+#      - ${HOME_DIR}/docker/tandoor/.env
+#    ports:
+#      - 8899:80
+#    volumes:
+   #   - ${HOME_DIR}/docker/tandoor/nginx_config:/opt/recipes/nginx/conf.d
+#      - tandoor_static:/opt/recipes/staticfiles
+#      - ${HOME_DIR}/docker/tandoor/mediafiles:/opt/recipes/mediafiles
+#    depends_on:
+#      - tandoor-db
+#    networks:
+#      - tandoor
+#      - proxy
+#    labels:
+#      - "traefik.enable=true"
+#
+#      - "traefik.http.routers.tandoor.rule=Host(`cook.${DOMAIN}`)"
+#      - "traefik.http.routers.tandoor.entrypoints=web"
+#      - "traefik.http.services.tandoor.loadbalancer.server.port=80"
+   
+  #tandoor-nginx:
+   # image: nginx:mainline-alpine
+  #  container_name: tandoor-nginx
+  #  image: nginx:stable
+  #  ports:
+  #    - 8899:80
+    #deploy:
+    #  mode: replicated
+    #  replicas: 1
+    #  resources:
+    #    limits:
+    #      cpus: "0.5"
+    #      memory: 512M
+ #   labels:
+ #     - "traefik.enable=true"
+
+ #     - "traefik.http.routers.tandoor.rule=Host(`cook.${DOMAIN}`)"
+ #     - "traefik.http.routers.tandoor.entrypoints=web"
+ #     - "traefik.http.services.tandoor.loadbalancer.server.port=80"
+ #   volumes:
+ #     - ${HOME_DIR}/docker/tandoor/nginx_config:/etc/nginx/conf.d:ro
+ #     - tandoor_static:/static:ro
+ #     - ${HOME_DIR}/docker/tandoor/mediafiles:/media:ro
+ #   depends_on:
+ #     - tandoor-web
+ #   networks:
+ #     - tandoor
+ #     - proxy
+
+
+#  homebox:
+#    image: ghcr.io/sysadminsmedia/homebox:latest
+#    container_name: homebox
+#    restart: unless-stopped
+#    ports: 
+#      - 3030:7745
+#    environment:
+#      - TZ=${TZ}
+#    volumes:
+#      - ${HOME_DIR}/docker/homebox/data/:/data
+
+  koillection:
+    image: koillection/koillection
+    container_name: koillection
+    restart: unless-stopped
+    ports:
+      - 3040:80
+    env_file:
+      - ${HOME_DIR}/docker/koillection/.env
+    depends_on:
+      - koillection-db
+    volumes:
+      - ${HOME_DIR}/docker/koillection/uploads:/uploads
+
+    # Database : choose one of the following
+  koillection-db:
+    image: postgres:16
+    container_name: koillection-db
+    restart: unless-stopped
+    env_file:
+      - ${HOME_DIR}/docker/koillection/.env
+    environment:
+      - POSTGRES_DB=koillection
+      - POSTGRES_USER=koillection
+      - POSTGRES_PASSWORD=${KOILLECTION_DB_PASSWORD}
+    volumes:
+      - ${HOME_DIR}/docker/koillection/pg_data:/var/lib/postgresql/data
+
+
+
+  open-notebook-db:
+    container_name: open-notebook-db
+    image: surrealdb/surrealdb:v2
+    # Credentials default to root:REDACTED
+    # exposing this instance to a network, set SURREAL_USER / SURREAL_PASSWORD
+    # in a .env file (see .env.example) — they are applied here and to the
+    # open_notebook service below, so the two always stay in sync.
+    # List (exec) form so each interpolated value stays a single argument —
+    # a password containing spaces would otherwise be split into several.
+    command: ["start", "--log", "info", "--user", "surreal", "--pass", "${OPEN_NOTEBOOK_DB_PASSWORD}", "rocksdb:/mydata/mydatabase.db"]
+    user: root  # Required for bind mounts on Linux
+    ports:
+      # Bound to localhost only: the open_notebook service reaches this over
+      # the internal compose network regardless, so the host port is purely
+      # for local debugging (e.g. Surrealist, `surreal sql`). Exposing this
+      # on 0.0.0.0 would let anyone who can reach the host connect with the
+      # default root:root credentials.
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ${HOME_DIR}/docker/open-notebook/surreal_data:/mydata
+    environment:
+      - SURREAL_EXPERIMENTAL_GRAPHQL=true
+    networks:
+      - open-notebook
+    restart: always
+    pull_policy: always
+
+  open-notebook:
+    container_name: open-notebook
+    image: lfnovo/open_notebook:v1-latest
+    ports:
+      - "8502:8502"  # Web UI
+      - "5056:5055"  # REST API
+    environment:
+      # REQUIRED: Change this to your own secret string
+      # This encrypts your API keys in the database
+      - OPEN_NOTEBOOK_ENCRYPTION_KEY=${OPEN_NOTEBOOK_SECRET_KEY}
+
+      # Database connection. SURREAL_USER / SURREAL_PASSWORD default to root:root
+      # for local use; override them in a .env file before exposing the instance
+      # (the same values configure the surrealdb service above).
+      - SURREAL_URL=ws://open-notebook-db:8000/rpc
+      - SURREAL_USER=surreal
+      - SURREAL_PASSWORD=${OPEN_NOTEBOOK_DB_PASSWORD}
+      - SURREAL_NAMESPACE=open_notebook
+      - SURREAL_DATABASE=open_notebook
+      #- API_URL=http://${LAN_IP}:5056
+      - API_URL=http://${TAILNET_IP}:5056
+    volumes:
+      - ${STORAGE_DRIVE}/Documents/open-notebook/data:/app/data
+    depends_on:
+      - open-notebook-db
+    networks:
+      - open-notebook
+    restart: always
+    pull_policy: always
+
+
+
+
+
+
+  penpot-frontend:
+    container_name: penpot-frontend
+    image: "penpotapp/frontend:${PENPOT_VERSION:-2.18}"
+    restart: always
+    ports:
+      - 9001:8080
+    volumes:
+      - ${STORAGE_DRIVE}/Development/penpot:/opt/data/assets
+    depends_on:
+      - penpot-backend
+      - penpot-mcp
+      - penpot-exporter
+    networks:
+      - penpot
+    env_file: ${HOME_DIR}/docker/penpot/.env
+
+  penpot-backend:
+    image: "penpotapp/backend:${PENPOT_VERSION:-2.18}"
+    restart: always
+    container_name: penpot-backend
+    volumes:
+      - ${STORAGE_DRIVE}/Development/penpot:/opt/data/assets
+    depends_on:
+      penpot-db:
+        condition: service_healthy
+      penpot-cache:
+        condition: service_healthy
+    networks:
+      - penpot
+    env_file: ${HOME_DIR}/docker/penpot/.env
+    environment:
+      PENPOT_REDIS_URI: redis://penpot-cache/0
+      PENPOT_OBJECTS_STORAGE_BACKEND: fs
+      PENPOT_OBJECTS_STORAGE_FS_DIRECTORY: /opt/data/assets
+
+
+      ## Telemetry. When enabled, a periodical process will send anonymous data about this
+      ## instance. Telemetry data will enable us to learn how the application is used,
+      ## based on real scenarios. If you want to help us, please leave it enabled. You can
+      ## audit what data we send with the code available on github.
+      PENPOT_TELEMETRY_ENABLED: "true"
+      PENPOT_TELEMETRY_REFERER: compose
+
+  penpot-mcp:
+    container_name: penpot-mcp
+    image: "penpotapp/mcp:${PENPOT_VERSION:-2.18}"
+    restart: always
+    networks:
+      - penpot
+
+  penpot-exporter:
+    container_name: penpot-exporter
+    image: "penpotapp/exporter:${PENPOT_VERSION:-2.18}"
+    restart: always
+    depends_on:
+      penpot-cache:
+        condition: service_healthy
+    networks:
+      - penpot
+    env_file: ${HOME_DIR}/docker/penpot/.env
+    environment:
+      PENPOT_INTERNAL_URI: http://penpot-frontend:8080
+      PENPOT_REDIS_URI: redis://penpot-cache/0
+
+  penpot-db:
+    container_name: penpot-db
+    image: "postgres:15"
+    restart: always
+    stop_signal: SIGINT
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U penpot"]
+      interval: 2s
+      timeout: 10s
+      retries: 5
+      start_period: 2s
+    volumes:
+      - ${HOME_DIR}/docker/penpot/pg_data:/var/lib/postgresql/data
+    networks:
+      - penpot
+    environment:
+      - POSTGRES_INITDB_ARGS=--data-checksums
+      - POSTGRES_DB=penpot
+      - POSTGRES_USER=penpot
+      - POSTGRES_PASSWORD=${PENPOT_DB_PASSWORD}
+
+  penpot-cache:
+    container_name: penpot-cache
+    image: valkey/valkey:8.1
+    restart: always
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli ping | grep PONG"]
+      interval: 1s
+      timeout: 3s
+      retries: 5
+      start_period: 3s
+    networks:
+      - penpot
+    environment:
+      # You can increase the max memory size if you have sufficient resources,
+      # although this should not be necessary.
+      - VALKEY_EXTRA_FLAGS=--maxmemory 128mb --maxmemory-policy volatile-lfu
+
+
+
+
+
+
+  anytype-sync:
+    container_name: anytype-sync
+    #image: ghcr.io/grishy/any-sync-bundle:1.3.1-2026-02-16-minimal
+    image: ghcr.io/grishy/any-sync-bundle:1.6.0-2026-08-18-minimal
+    depends_on:
+      anytype-sync-db:
+       condition: service_healthy
+      # condition: service_started
+      anytype-sync-cache:
+        condition: service_healthy
+    ports:
+      - 33010:33010
+      - 33020:33020/udp
+    environment:
+      ANY_SYNC_BUNDLE_INIT_EXTERNAL_ADDRS: ${LAN_IP}
+      ANY_SYNC_BUNDLE_INIT_MONGO_URI: "mongodb://anytype-sync-db:27017/?replicaSet=rs0"
+      ANY_SYNC_BUNDLE_INIT_REDIS_URI: "redis://anytype-sync-cache:6379/"
+    restart: unless-stopped
+    networks:
+      - anytype-sync
+    volumes: 
+      - ${HOME_DIR}/docker/anytype-sync/data:/data
+
+  anytype-sync-db:
+    image: docker.io/mongo:4.4.18
+    container_name: anytype-sync-db
+    networks:
+      - anytype-sync
+    command:
+      - "--replSet"
+      - "rs0"
+      - "--port"
+      - "27017"
+    restart: unless-stopped
+    volumes:
+      - ${HOME_DIR}/docker/anytype-sync/mongo_data:/data/db
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >
+          mongo --quiet --host 127.0.0.1:27017 --eval "rs.initiate({_id:'rs0', members:[{_id:0, host:'anytype-sync-db:27017'}]}); quit(rs.status().ok ? 0 : 1)"
+    #  test:
+    #    - CMD-SHELL
+    #    - >
+    #      test $$(mongo --quiet --host 127.0.0.1:27017 --eval
+    #      "try { rs.initiate({_id:'rs0', members:[{_id:0, host:'anytype-sync-db:27017'}]}).ok }
+    #      catch (e) { rs.status().ok }") -eq 1
+      interval: 20s
+      timeout: 20s
+      retries: 48
+      start_period: 40s
+
+  anytype-sync-cache:
+    image: docker.io/redis/redis-stack-server:7.4.0-v7
+    container_name: anytype-sync-cache
+    networks:
+      - anytype-sync
+    command:
+      - "redis-server"
+      - "--port"
+      - "6379"
+      - "--dir"
+      - "/data/"
+      - "--appendonly"
+      - "yes"
+      - "--maxmemory"
+      - "256mb"
+      - "--maxmemory-policy"
+      - "noeviction"
+      - "--protected-mode"
+      - "no"
+      - "--loadmodule"
+      - "/opt/redis-stack/lib/redisbloom.so"
+    restart: unless-stopped
+    volumes:
+      - ${HOME_DIR}/docker/anytype-sync/redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-h", "localhost", "-p", "6379", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+
+
+
+
+  forgejo:
+    image: codeberg.org/forgejo/forgejo:12
+    container_name: forgejo
+    restart: unless-stopped
+    environment:
+      - USER_UID=${UID}
+      - USER_GID=${GID}
+     # - ROOT_URL=https://git.${DOMAIN}
+    networks:
+      - forgejo
+      - proxy
+    volumes:
+      - ${STORAGE_DRIVE}/Git:/data
+      - ${HOME_DIR}/docker/forgejo/data:/config
+      - /etc/timezone:/etc/timezone:ro
+      - /etc/localtime:/etc/localtime:ro
+    ports:
+      - '3010:3003'
+        #- '3010:3000'
+      - '222:22'
+     
+    labels:
+      - "traefik.enable=true"
+
+      - "traefik.http.routers.forgejo.rule=Host(`git.${DOMAIN}`)"
+      - "traefik.http.routers.forgejo.entrypoints=web"
+      - "traefik.http.services.forgejo.loadbalancer.server.port=3003"
+
+
+
+  vikunja:
+    image: vikunja/vikunja
+    container_name: vikunja
+    environment:
+      #VIKUNJA_SERVICE_PUBLICURL: http://${LAN_IP}:3456
+      VIKUNJA_SERVICE_PUBLICURL: http://${TAILNET_IP}:3456
+      #VIKUNJA_SERVICE_PUBLICURL: https://tasks.${DOMAIN}
+      VIKUNJA_DATABASE_HOST: vikunja-db
+      VIKUNJA_DATABASE_PASSWORD: ${VIKUNJA_DB_PASSWORD}
+      VIKUNJA_DATABASE_TYPE: postgres
+      VIKUNJA_DATABASE_USER: vikunja
+      VIKUNJA_DATABASE_DATABASE: vikunja
+      VIKUNJA_SERVICE_JWTSECRET: ${VIKUNJA_JWT_SECRET}
+    ports:
+      - 3456:3456
+    volumes:
+      - ${HOME_DIR}/docker/vikunja/files:/app/vikunja/files
+    depends_on:
+      vikunja-db:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - proxy
+      - vikunja
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.vikunja.rule=Host(`tasks.${DOMAIN}`)"
+      - "traefik.http.routers.vikunja.entrypoints=web"
+      - "traefik.http.services.vikunja.loadbalancer.server.port=3456"
+
+
+  vikunja-db:
+    image: postgres:18
+    container_name: vikunja-db
+    environment:
+      POSTGRES_PASSWORD: ${VIKUNJA_DB_PASSWORD}
+      POSTGRES_USER: vikunja
+    volumes:
+      - ${HOME_DIR}/docker/vikunja/db:/var/lib/postgresql
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -U $$POSTGRES_USER"]
+      interval: 2s
+      start_period: 30s
+    networks:
+      - vikunja
+
+
+  photoprism:
+    image: photoprism/photoprism:latest
+    container_name: photoprism
+    depends_on:
+      - photoprism-db
+    ports:
+      - "2342:2342" # Default HTTP port (host:container)
+    environment:
+      PHOTOPRISM_ADMIN_PASSWORD: ${PHOTOPRISM_ADMIN_PASSWORD}        # The initial admin password (min 4 characters)
+      PHOTOPRISM_DATABASE_DRIVER: "mysql"
+      PHOTOPRISM_DATABASE_SERVER: "photoprism-db:3306"
+      PHOTOPRISM_DATABASE_NAME: "photoprism"
+      PHOTOPRISM_DATABASE_USER: "photoprism"
+      PHOTOPRISM_DATABASE_PASSWORD: ${PHOTOPRISM_DB_PASSWORD}
+      PHOTOPRISM_PUBLIC: "true"
+    volumes:
+      - ${STORAGE_DRIVE}/Video/Documentaries:/photoprism/originals/documentaries # content folder
+      - ${STORAGE_DRIVE}/Audio/Live:/photoprism/originals/live_performances
+      - ${STORAGE_DRIVE}/Audio/MVs:/photoprism/originals/music_videos
+      - ${STORAGE_DRIVE}/Creative/Photo:/photoprism/originals/photography
+      - ${STORAGE_DRIVE}/Creative/Video:/photoprism/originals/video_recording
+      - ${HOME_DIR}/docker/photoprism/data:/photoprism/storage # metadata folder
+        #- ${STORAGE_DRIVE}:/photoprism/import # import folder
+
+  photoprism-db:
+    container_name: photoprism-db
+    image: mariadb:10.11
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${PHOTOPRISM_ADMIN_PASSWORD}
+      MYSQL_DATABASE: "photoprism"
+      MYSQL_USER: "photoprism"
+      MYSQL_PASSWORD: ${PHOTOPRISM_DB_PASSWORD}
+    volumes:
+      - ${HOME_DIR}/docker/photoprism/mariadb:/var/lib/mysql
+    command: --innodb-buffer-pool-size=256M --transaction-isolation=READ-COMMITTED --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+
+
+
+ # anki-headless:
+ #   image: thisisnttheway/headless-anki:latest
+ #   container_name: anki-headless
+ #   restart: unless-stopped
+ #   environment:
+ #     - ANKICONNECT_WILDCARD_ORIGIN=1   # sets webCorsOriginList to ["*"] automatically
+ #     - QT_QPA_PLATFORM=offscreen     # uncomment if you don't need VNC debugging at all
+ #   volumes:
+ #     - ${HOME_DIR}/docker/anki-headless/data:/data              # your existing Anki profile — see note below
+      #- ./anki_export:/export          # optional, for AnkiConnect-driven exports/backups
+  #  ports:
+  #    - "8765:8765"                    # optional to expose to host too; not required for Manatan
+      # - "5900:5900"                  # uncomment if you want VNC access for debugging
+  #  networks:
+  #    - manatan
+
+
+  anki-sync:
+    #image: kuklinistvan/anki-sync-server:latest
+    image: ghcr.io/luckyturtledev/anki:25.09.2
+    container_name: anki-sync
+    environment:
+      - SYNC_USER1=user:${ANKI_PASSWORD}
+    restart: unless-stopped
+    ports:
+      - "27701:8080"
+    volumes:
+      - ${STORAGE_DRIVE}/Documents/anki:/data
+
+
+  #anki-headless:
+  #  image: andki-headless:arm64
+  #  container_name: anki-headless
+  #  ports: 
+  #    - "8765:8765"
+   # volumes:
+   #   - ${HOME_DIR}/docker/anki-headless/export:/export
+   #   - ${HOME_DIR}/docker/anki-headless/data:/data
+   # restart: unless-stopped
+
+
+  rotki:
+    container_name: rotki
+    image: rotki/rotki:latest
+    restart: unless-stopped
+    network_mode: "container:gluetun-general"
+      #ports:
+      #- "8085:80"
+    volumes:
+      - ${HOME_DIR}/docker/rotki/data:/data
+      - ${HOME_DIR}/docker/rotki/logs:/logs
+    environment:
+      - TZ=Europe/Madrid
+
+  firefly-iii:
+    image: fireflyiii/core:latest
+    hostname: app
+    container_name: firefly-iii
+    restart: unless-stopped
+    volumes:
+      #  - firefly_iii_upload:/var/www/html/storage/upload
+      - ${HOME_DIR}/docker/firefly-iii/upload:/var/www/html/storage/upload
+    env_file: ${HOME_DIR}/docker/firefly-iii/.env
+    networks:
+      - firefly_iii
+    ports:
+      - 8084:8080
+    depends_on:
+      - firefly-iii-db
+
+  firefly-iii-db:
+    image: mariadb:lts
+    hostname: db
+    container_name: firefly-iii-db
+    restart: unless-stopped
+    env_file: ${HOME_DIR}/docker/firefly-iii/.db.env
+    networks:
+      - firefly_iii
+    volumes:
+      - ${HOME_DIR}/docker/firefly-iii/db:/var/lib/mysql
+
+
+
+  grocy:
+    image: lscr.io/linuxserver/grocy:latest
+    container_name: grocy
+    environment:
+      - PUID=${UID}
+      - PGID=${GID}
+      - TZ=Europe/Madrid
+    volumes:
+      - ${HOME_DIR}/docker/grocy/data:/config
+    ports:
+      - 9283:80
+    restart: unless-stopped
+
+
+  wger-nginx:
+    container_name: wger-nginx
+    image: docker.io/nginx:stable
+    depends_on:
+      - wger-web
+      - wger-sync
+    volumes:
+      - ${HOME_DIR}/docker/wger/config/nginx.conf:/etc/nginx/conf.d/default.conf
+      #- ${HOME_DIR}/docker/wger/static:/wger/static:ro
+      #- ${HOME_DIR}/docker/wger/media:/wger/media:ro
+      #- wger_static:/home/wger/static
+      #- wger_media:/home/wger/media
+      - wger_static:/wger/static:ro
+      - wger_media:/wger/media:ro
+    ports:
+      - "8390:80"
+    healthcheck:
+      test: ["CMD", "service", "nginx", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - wger
+      - proxy
+    labels:
+      - "traefik.enable=true"
+
+      - "traefik.http.routers.wger.rule=Host(`gym.${DOMAIN}`)"
+      - "traefik.http.routers.wger.entrypoints=web"
+      - "traefik.http.services.wger.loadbalancer.server.port=80"
+
+
+
+  wger-web:
+    image: wger/server:latest
+    container_name: wger-web
+    networks:
+      - wger
+    depends_on:
+      wger-db:
+        condition: service_healthy
+      wger-cache:
+        condition: service_healthy
+    env_file:
+      - ${HOME_DIR}/docker/wger/config/prod.env
+    expose:
+      - 8000
+    volumes:
+      #- ${HOME_DIR}/docker/wger/static:/home/wger/static  
+      #- ${HOME_DIR}/docker/wger/media:/home/wger/media
+      - wger_static:/home/wger/static
+      - wger_media:/home/wger/media
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8000"]
+      interval: 30s
+      timeout: 10s
+      start_period: 600s
+      retries: 10
+    restart: unless-stopped
+   # labels:
+   #   - "traefik.enable=true"
+
+   #   - "traefik.http.routers.navidrome.rule=Host(`gym.${DOMAIN}`)"
+   #   - "traefik.http.routers.navidrome.entrypoints=web"
+   #   - "traefik.http.services.navidrome.loadbalancer.server.port=8000"
+
+  wger-sync:
+    container_name: wger-sync
+    restart: unless-stopped
+    command: ["start", "-r", "unified"]
+    image: docker.io/journeyapps/powersync-service:latest
+    volumes:
+      # Mounts the PowerSync config folder (powersync.yaml + sync_rules.yaml).
+      # Paths in an `include:`d file are resolved relative to *this* file,
+      # not to the including docker-compose.yml. Production setups that want
+      # their own config can override this mount via `volumes: !override`
+      # in their compose file.
+      - ${HOME_DIR}/docker/wger/config/powersync:/config:ro
+    environment:
+      POWERSYNC_CONFIG_PATH: /config/powersync.yaml
+      PS_JWKS_URL: http://wger-web:8000/api/v2/powersync-keys
+    env_file: 
+      - ${HOME_DIR}/docker/wger/config/prod.env
+    networks:
+      - wger
+    depends_on:
+      wger-db:
+        condition: service_healthy
+      wger-web:
+        condition: service_healthy
+
+
+  wger-db:
+    container_name: wger-db
+    image: postgres:15-alpine
+    networks:
+      - wger
+    environment:
+      POSTGRES_DB: wger
+      POSTGRES_USER: wger
+      POSTGRES_PASSWORD: ${WGER_DB_PASSWORD}
+      TZ: ${TZ}
+    volumes:
+      - ${HOME_DIR}/docker/wger/pg_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    expose:
+      - 5432
+    command: [
+      "postgres",
+      "-c", "wal_level=logical",
+      "-c", "shared_buffers=256MB",
+      "-c", "effective_cache_size=768MB",
+      "-c", "work_mem=8MB",
+      "-c", "random_page_cost=1.1",
+      "-c", "max_connections=30"
+    ]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wger"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  wger-cache:
+    container_name: wger-cache
+    image: redis
+    networks:
+      - wger
+    expose:
+      - 6379
+    volumes:
+      - ${HOME_DIR}/docker/wger/config/redis.conf:/usr/local/etc/redis/redis.conf
+      #- ${HOME_DIR}/docker/wger/redis_data:/data
+      - wger_redis:/data
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
+    healthcheck:
+      test: redis-cli ping
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    #mem_limit: 100mb
+
+  wger-worker-default:
+    image: wger/server:latest
+    container_name: wger-worker-default
+    command: /start-worker
+    #user: "1001:100"
+    networks:
+      - wger
+    #environment: *wger-environment  
+    env_file:
+      - ${HOME_DIR}/docker/wger/config/prod.env
+    volumes:
+      #- ${HOME_DIR}/docker/wger/media:/home/wger/media
+      - wger_media:/home/wger/media
+    depends_on:
+      wger-web:
+        condition: service_healthy
+    healthcheck:
+      test: celery -A wger inspect ping
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  wger-worker-beat:
+    container_name: wger-worker-beat
+    image: wger/server:latest
+    #user: "1001:100"
+    command: /start-beat
+    networks:
+      - wger
+#    environment: *wger-environment  
+    env_file:
+      - ${HOME_DIR}/docker/wger/config/prod.env
+    volumes:
+      #- ${HOME_DIR}/docker/wger/worker-beat:/home/wger/beat/
+      - wger_beat:/home/wger/beat
+    depends_on:
+      wger-worker-default:
+        condition: service_healthy
+    restart: unless-stopped
+
+
+volumes:
+  tandoor_static:
+  wger_media:
+  wger_static:
+  wger_beat:
+  wger_redis:
+
+
+networks:
+  open-notebook:
+    driver: bridge
+  penpot:
+    driver: bridge
+  proxy:
+    external: true
+  vikunja:
+    internal:  true
+  wger:
+    driver: bridge
+  home:
+    driver: bridge
+  anytype-sync:
+    driver: bridge
+ # tandoor:
+ #   driver: bridge
+  forgejo:
+    external: false
+  firefly_iii:
+    driver: bridge
+  media:
+    external: true

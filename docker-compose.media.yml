@@ -1,0 +1,883 @@
+services:
+
+
+  gluetun-media:
+    image: qmcgaw/gluetun
+    container_name: gluetun-media
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    #extra_hosts:
+    #  - "host.docker.internal:host-gateway" # anki headless etc
+    ports:
+      - 8889:8888/tcp # HTTP proxy
+      - 8389:8388/tcp # Shadowsocks
+      - 8389:8388/udp
+
+      - 8123:8123 # qbittorrent webui
+      - 6881:6881 # qbitorrent torrenting
+      - 6881:6881/udp
+      - 9117:9117 # jackett
+     # - 8096:8096 # jellyfin
+      - 5055:5055 # seerr
+      - 8989:8989/tcp #sonarr
+      - 7878:7878/tcp #radarr
+      - 6767:6767/tcp #bazarr
+      - 5299:5299 # lazylibrarian
+      - 5030:5030 # slskd https
+      - 5031:5031 # slskd https
+      - 50300:50300 # slskd uploads
+      - 8337:8337  # beets
+     # - 4533:4533 # navidrome
+      - 4020:3000 # biblioreads
+        #- 8181:8080 # romm
+      #- 4567:4567 #manatan
+      #- 4568:4568 #manatan
+      #- 8096:8096 # jelly
+    volumes:
+      - ${HOME_DIR}/docker/gluetun/media/data:/gluetun
+    environment:
+      #- VPN_SERVICE_PROVIDER=mullvad
+      - VPN_SERVICE_PROVIDER=nordvpn
+      - VPN_TYPE=wireguard
+      #- VPN_TYPE=openvpn
+      #- OPENVPN_USER=
+      #- OPENVPN_PASSWORD=
+      - WIREGUARD_PRIVATE_KEY=${NORDVPN_PRIVATE_KEY}
+      #- WIREGUARD_PRIVATE_KEY=${MULLVAD_PRIVATE_KEY}
+      #- WIREGUARD_ADDRESSES=${MULLVAD_ADDRESS}
+
+      - TZ=Europe/Madrid
+      - UPDATER_PERIOD=24h
+      #- SERVER_COUNTRIES=${GLUETUN_COUNTRIES}
+
+      - HTTP_CONTROL_SERVER_AUTH_DEFAULT_ROLE='{"auth":"none"}'
+    restart: unless-stopped
+    networks:
+      - proxy
+    labels:
+      - "traefik.enable=true"
+
+      - "traefik.http.routers.navidrome.rule=Host(`music.${DOMAIN}`)"
+      - "traefik.http.routers.navidrome.entrypoints=web"
+      - "traefik.http.services.navidrome.loadbalancer.server.port=4533"
+      - "traefik.http.routers.navidrome.service=navidrome"
+
+      - "traefik.http.routers.biblioreads.rule=Host(`biblio.${DOMAIN}`)"
+      - "traefik.http.routers.biblioreads.entrypoints=web"
+      - "traefik.http.routers.biblioreads.service=biblioreads"
+      - "traefik.http.services.biblioreads.loadbalancer.server.port=3000"
+      
+      - "traefik.http.routers.lazylibrarian.rule=Host(`library.${DOMAIN}`)"
+      - "traefik.http.routers.lazylibrarian.entrypoints=web"
+      - "traefik.http.routers.lazylibrarian.service=lazylibrarian"
+      - "traefik.http.services.lazylibrarian.loadbalancer.server.port=5299"
+
+
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: qbittorrent
+    network_mode: "service:gluetun-media"
+    environment:
+      - PUID=${UID}
+      - PGID=${GID}
+      - TZ=Europe/Madrid
+      - WEBUI_PORT=8123
+      - TORRENTING_PORT=6881
+    volumes:
+      - ${HOME_DIR}/docker/qbittorrent/data:/config
+      - ${STORAGE_DRIVE}/Downloads:/downloads
+    #ports:
+    #  - 8123:8123
+    #  - 6881:6881
+    #  - 6881:6881/udp
+    depends_on:
+      - gluetun-media
+    restart: unless-stopped
+    #networks:
+    #  - arr
+
+
+  jackett:
+    image: lscr.io/linuxserver/jackett:latest
+    container_name: jackett
+    network_mode: "service:gluetun-media"
+    environment:
+      - PUID=${UID}
+      - PGID=${GID}
+      - TZ=Europe/Madrid
+      - AUTO_UPDATE=true #optional
+      - RUN_OPTS= #optional
+    volumes:
+      - ${HOME_DIR}/docker/jackett/data:/config
+      - ${HOME_DIR}/docker/jackett/blackhole:/downloads
+    #ports:
+    #  - 9117:9117
+    depends_on:
+      - gluetun-media
+    restart: unless-stopped
+    #networks:
+    #  - arr
+
+
+
+
+  slskd:
+    image: slskd/slskd
+    container_name: slskd
+    network_mode: "service:gluetun-media"
+       #  ports:
+       #- "5030:5030"
+       #- "5031:5031"
+       #- "50300:50300"
+    environment:
+      - SLSKD_REMOTE_CONFIGURATION=true
+      - SLSKD_SLSK_USERNAME=${SLSKD_USER}
+      - SLSKD_SLSK_PASSWORD=${SLSKD_PASSWORD}
+      - SLSKD_DOWNLOADS_DIR=/downloads
+      - SLSKD_INCOMPLETE_DIR=/incomplete
+      - SLSKD_SHARED_DIR=/shared
+    volumes:
+      - ${HOME_DIR}/docker/slskd:/app
+      - ${STORAGE_DRIVE}/Downloads/slsk-shared:/shared:rw
+      - ${STORAGE_DRIVE}/Downloads/slsk-complete:/downloads:rw
+      - ${STORAGE_DRIVE}/Downloads/slsk-incomplete:/incomplete:rw
+    depends_on:
+      - gluetun-media
+    restart: unless-stopped
+
+
+
+#  biblioreads:
+#    network_mode: "service:gluetun-media"
+#    container_name: biblioreads
+#    image: docker.io/nesaku/biblioreads:latest
+#    restart: unless-stopped
+#      #ports:
+#      #- "4020:3000" 
+#    environment:
+#      - NEXT_PUBLIC_HOST_URL=http://${LAN_IP}:4020
+#      - NEXT_TELEMETRY_DISABLED=1
+#    depends_on:
+#      - gluetun-media
+
+
+  grimmory:
+    image: grimmory/grimmory:latest
+    # Convenience tag:
+    # image: grimmory/grimmory:<release-version>
+    # Alternative: ghcr.io/grimmory-tools/grimmory:<release-version>
+    # To build from source instead: comment out 'image' and uncomment below
+    # build: .
+    container_name: grimmory
+    environment:
+      - USER_ID=${UID}
+      - GROUP_ID=${GID}
+      - TZ=${TZ}
+      - DATABASE_URL=jdbc:mariadb://grimmory-db:3306/grimmory
+      - DATABASE_USERNAME=grimmory
+      - DATABASE_PASSWORD=${GRIMMORY_DB_PASSWORD}
+      - API_DOCS_ENABLED=false
+      - DISK_TYPE=LOCAL
+    depends_on:
+      grimmory-db:
+        condition: service_healthy
+    ports:
+      - "6060:6060"
+    volumes:
+      - ${HOME_DIR}/docker/grimmory/data:/app/data
+      - ${STORAGE_DRIVE}/Library/Books:/books
+      - ${STORAGE_DRIVE}/Downloads/bookdrop:/bookdrop
+    healthcheck:
+      test: wget -q -O - http://localhost:6060/api/v1/healthcheck
+      interval: 60s
+      retries: 10
+      start_period: 60s
+      timeout: 15s
+    restart: unless-stopped
+    networks:
+      - grimmory
+
+  grimmory-db:
+    container_name: grimmory-db
+    image: lscr.io/linuxserver/mariadb:11.4.5
+    environment:
+      - PUID=${UID}
+      - PGID=${GID}
+      - TZ=${TZ}
+      - MYSQL_ROOT_PASSWORD=${GRIMMORY_DB_PASSWORD}
+      - MYSQL_DATABASE=grimmory
+      - MYSQL_USER=grimmory
+      - MYSQL_PASSWORD=${GRIMMORY_DB_PASSWORD}
+    volumes:
+      - ${HOME_DIR}/docker/grimmory/db/config:/config
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mariadb-admin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+    networks:
+      - grimmory
+
+
+
+  booklore:
+    image: ghcr.io/booklore-app/booklore:latest
+    container_name: booklore
+    environment:
+      - USER_ID=${UID}  # Modify this if the volume's ownership is not root
+      - GROUP_ID=${GID} # Modify this if the volume's ownership is not root
+      - TZ=${TZ}
+      - DATABASE_URL=jdbc:mariadb://booklore-db:3306/booklore   # Only modify this if you're familiar with JDBC and your database setup
+      - DATABASE_USERNAME=booklore                          # Must match MYSQL_USER defined in the mariadb container
+      - DATABASE_PASSWORD=${BOOKLORE_DB_PASSWORD}              # Use a strong password; must match MYSQL_PASSWORD defined in the mariadb container
+      - SWAGGER_ENABLED=false                               # Enable or disable Swagger UI (API docs). Set to 'true' to allow access; 'false' to block access (recommended for production).
+      - FORCE_DISABLE_OIDC=false                            # Set to 'true' to force-disable OIDC and allow internal login, regardless of UI config
+      # ALLOWED_ORIGINS=                                    # Comma-separated list of allowed cross-origin URLs for CORS (e.g. https://app.example.com). Defaults to '*' (allow all) if unset. Leave empty to restrict to same-origin.
+      # JAVA_TOOL_OPTIONS=-XX:+UseSerialGC -Xmx256m -XX:+UseCompactObjectHeaders -XX:+ExitOnOutOfMemoryError  # For very constrained hardware (RPi 3, 512MB RAM). Uncomment and adjust as needed.
+    depends_on:
+      booklore-db:
+        condition: service_healthy
+    ports:
+      - "6060:6060" # HostPort:ContainerPort — container port is 6060 by default (configurable via BOOKLORE_PORT env var)
+    volumes:
+      - ${HOME_DIR}/docker/booklore/data:/app/data       # Application data (settings, metadata, cache, etc.). Persist this folder to retain your library state across container restarts.
+      - ${STORAGE_DRIVE}/Library/Books:/books         # Primary book library folder. Mount your collection here so BookLore can access and organize your books.
+      - ${STORAGE_DRIVE}/Downloads/lazylibrarian-books:/bookdrop   # BookDrop folder. Files placed here are automatically detected and prepared for import.
+    healthcheck:
+      test: wget -q -O - http://localhost:6060/api/v1/healthcheck
+      interval: 60s
+      retries: 5
+      start_period: 60s
+      timeout: 10s
+    restart: unless-stopped
+
+  booklore-db:
+    image: lscr.io/linuxserver/mariadb:11.4.8
+    container_name: booklore-db
+    environment:
+      - PUID=${UID}
+      - PGID=${GID}
+      - TZ=${TZ}
+      - MYSQL_ROOT_PASSWORD=${BOOKLORE_DB_PASSWORD}  # Use a strong password for the database's root user, should be different from MYSQL_PASSWORD
+      - MYSQL_DATABASE=booklore
+      - MYSQL_USER=booklore                        # Must match DATABASE_USERNAME defined in the booklore container
+      - MYSQL_PASSWORD=${BOOKLORE_DB_PASSWORD}        # Use a strong password; must match DATABASE_PASSWORD defined in the booklore container
+    volumes:
+      - ${HOME_DIR}/docker/booklore/db_config:/config
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "mariadb-admin", "ping", "-h", "localhost" ]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+
+
+  komga:
+    image: gotson/komga
+    container_name: komga
+    volumes:
+      - ${HOME_DIR}/docker/komga/config:/config
+      - ${STORAGE_DRIVE}/Library:/data
+      - ${STORAGE_DRIVE}/Downloads/bookdrop:/bookdrop
+    ports:
+      - 5600:25600
+    user: ${UID}:${GID}
+    # remove the whole environment section if you don't need it
+    environment:
+      - TZ=${TZ}
+      - KOMGA_CORS_ALLOWEDORIGINS=http://${LAN_IP}:8095
+     # - <ENV_VAR>=<extra configuration>
+    restart: unless-stopped
+    networks:
+      - media
+
+  komf:
+    image: sndxr/komf:latest
+    container_name: komf
+    ports:
+      - "8095:8085"
+    user: ${UID}:${GID}
+    environment:
+      - KOMF_KOMGA_BASE_URI=http://komga:25600
+      - KOMF_KOMGA_USER=${KOMGA_USER}
+      - KOMF_KOMGA_PASSWORD=${KOMGA_PASSWORD}
+      #- KOMF_KAVITA_BASE_URI=http://kavita:5000
+      #- KOMF_KAVITA_API_KEY=REDACTED
+      - KOMF_LOG_LEVEL=INFO
+      # optional jvm options. Example config for low memory usage. Runs guaranteed cleanup up every 3600000ms(1hour)
+      - JAVA_TOOL_OPTIONS=-XX:+UnlockExperimentalVMOptions -XX:+UseShenandoahGC -XX:ShenandoahGCHeuristics=compact -XX:ShenandoahGuaranteedGCInterval=3600000 -XX:TrimNativeHeapInterval=3600000
+    volumes:
+      - ${HOME_DIR}/docker/komf/config:/config #path to directory with application.yml and database file
+    restart: unless-stopped
+    networks:
+      - media
+
+  kavita:
+    image: jvmilazz0/kavita:latest
+    container_name: kavita
+    ports:
+      - "5000:5000"
+    volumes:
+      - ${STORAGE_DRIVE}/Library/Comics:/comics
+      - ${STORAGE_DRIVE}/Library/Books:/books
+      - ${HOME_DIR}/docker/kavita/config:/kavita/config
+    environment:
+      - TZ=${TZ}
+    restart: unless-stopped
+    networks:
+      - media
+
+  lazylibrarian:
+    image: lscr.io/linuxserver/lazylibrarian:latest
+    container_name: lazylibrarian
+    network_mode: "service:gluetun-media"
+    environment:
+      - PUID=${UID}
+      - PGID=${GID}
+      - TZ=Europe/Madrid
+    volumes:
+      - ${HOME_DIR}/docker/lazylibrarian/data:/config
+      - ${STORAGE_DRIVE}/Downloads/lazylibrarian-dl:/downloads
+      - ${STORAGE_DRIVE}/Downloads/lazylibrarian-books:/books
+      - ${STORAGE_DRIVE}/Library/Comics:/comics
+      - ${STORAGE_DRIVE}/Library/zines:/magazines
+  #   ports:
+  #      - 5299:5299
+    depends_on:
+      - gluetun-media
+    restart: unless-stopped
+
+
+
+  beets:
+    image: lscr.io/linuxserver/beets:latest
+    container_name: beets
+    network_mode: "service:gluetun-media"
+    environment:
+      - PUID=${UID}
+      - PGID=${GID}
+      - TZ=Europe/Madrid
+    volumes:
+      - ${HOME_DIR}/docker/beets/data:/config
+      - ${STORAGE_DRIVE}/Audio/Music:/music
+      - ${STORAGE_DRIVE}/Downloads/slsk-complete:/downloads
+        #ports:
+        #  - 8337:8337
+    depends_on:
+      - gluetun-media
+    restart: unless-stopped
+
+
+
+  navidrome:
+    image: deluan/navidrome:latest
+    container_name: navidrome
+    user: ${UID}:${GID}
+    #network_mode: "service:gluetun-media"
+    ports:
+    - "4533:4533"
+    environment:
+      ND_LOGLEVEL: debug
+    volumes:
+      - ${HOME_DIR}/docker/navidrome/data:/data
+      - ${STORAGE_DRIVE}/Audio/Music:/music:ro
+    depends_on:
+      - gluetun-media
+    restart: unless-stopped
+
+
+
+  seerr:
+    image: ghcr.io/seerr-team/seerr:latest
+    init: true
+    container_name: seerr
+    network_mode: "service:gluetun-media"
+    depends_on:
+      - gluetun-media
+    environment:
+      - LOG_LEVEL=debug
+      - TZ=Europe/Madrid
+      - PORT=5055 #optional
+    #ports:
+    #  - 5055:5055
+    volumes:
+      - ${HOME_DIR}/docker/seerr/config/:/app/config
+    healthcheck:
+      test: wget --no-verbose --tries=1 --spider http://localhost:5055/api/v1/status || exit 1
+      start_period: 20s
+      timeout: 3s
+      interval: 15s
+      retries: 3
+    restart: unless-stopped
+
+
+
+  jellyfin:
+    image: lscr.io/linuxserver/jellyfin:latest
+    container_name: jellyfin
+    #network_mode: "service:gluetun-media"
+    #depends_on:
+    #  - gluetun-media
+    environment:
+      - PUID=${UID}
+      - PGID=${GID}
+      - TZ=Europe/Madrid
+      #- JELLYFIN_PublishedServerUrl=http://${LAN_IP} #optional
+    volumes:
+      - ${HOME_DIR}/docker/jellyfin/data:/config
+      - ${STORAGE_DRIVE}/Video/TV:/data/tvshows
+      - ${STORAGE_DRIVE}/Video/Movies:/data/movies
+    ports:
+      - 8096:8096
+        #- 8920:8920 #optional
+        #- 7359:7359/udp #optional
+        #- 1900:1900/udp #optional
+    restart: unless-stopped
+    networks:
+      - media
+
+
+
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:latest
+    container_name: sonarr
+    network_mode: "service:gluetun-media"
+    environment:
+      - PUID=${UID}
+      - PGID=${GID}
+      - TZ=Europe/Madrid
+    volumes:
+      - ${HOME_DIR}/docker/sonarr/data:/config
+      - ${STORAGE_DRIVE}/Video/TV:/tv
+      - ${STORAGE_DRIVE}/Downloads:/downloads
+    #ports:
+    #  - 8989:8989
+    depends_on:
+      - gluetun-media
+    restart: unless-stopped
+    #networks:
+    #  - arr
+
+
+
+  radarr:
+    image: lscr.io/linuxserver/radarr:latest
+    container_name: radarr
+    network_mode: "service:gluetun-media"
+    environment:
+      - PUID=${UID}
+      - PGID=${GID}
+      - TZ=Europe/Madrid
+    volumes:
+      - ${HOME_DIR}/docker/radarr/data:/config
+      - ${STORAGE_DRIVE}/Video/Movies:/movies
+      - ${STORAGE_DRIVE}/Downloads:/downloads
+    #ports:
+    #  - 7878:7878
+    depends_on:
+      - gluetun-media
+    restart: unless-stopped
+    #networks:
+    #  - arr
+
+
+
+  bazarr:
+    image: lscr.io/linuxserver/bazarr:latest
+    container_name: bazarr
+    network_mode: "service:gluetun-media"
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Madrid
+    volumes:
+      - ${HOME_DIR}/docker/bazarr/data:/config
+      - ${STORAGE_DRIVE}/Video/Movies:/movies
+      - ${STORAGE_DRIVE}/Video/TV:/tv
+     #ports:
+      #   - 6767:6767
+    depends_on:
+      - gluetun-media
+    restart: unless-stopped
+
+
+
+  alternatrr:
+      #image: theultimatec0der/alternatrr:latest
+    image: ghcr.io/soredake/alternatrr:latest
+    restart: unless-stopped
+    container_name: alternatrr
+    environment:
+      - ConnectionStrings__DefaultConnection=Data Source=/opt/alternatrr/app/alternatrr.db
+      - ConnectionStrings__sonarr=Data Source=/opt/sonarr/sonarr.db
+      - Login__Username=admin
+      - Login__Password=${ALTERNATRR_PASSWORD}
+      # Needed for reverseproxy
+      #- VIRTUAL_HOST=alternatrr.YOURDOMAIN.COM
+      - VIRTUAL_PORT=80
+        #- LETSENCRYPT_HOST=alternatrr.YOURDOMAIN.COM
+        #- LETSENCRYPT_EMAIL=YOUREMAILADDRESS
+    ports:
+      - 4747:80
+    volumes:
+      - ${HOME_DIR}/docker/sonarr/data:/opt/sonarr  
+      - ${HOME_DIR}/docker/alternatrr/data:/opt/alternatrr/app 
+
+
+
+
+# NeoDB - private instance compose file
+#
+# Trimmed/rewritten from the upstream neodb-social/neodb compose.yml.
+# Differences from upstream, on purpose:
+#   - no x-shared YAML anchor: every service lists its own config explicitly
+#   - env vars come from env_file (.env), not a 70-line bare-key list
+#   - volumes are mounted per-service, only where that service plausibly needs them
+#   - no neodb-web-api split: neodb-web serves both web + api traffic
+#   - no neodb-worker-extra split: one worker runs the full queue list
+#   - no dev-* services: this is a private, non-dev deployment
+#   - Takahe containers are kept (NeoDB is internally coupled to Takahe via DB/queue,
+#     see neodb.net/development), but federation is disabled via TAKAHE_NO_FEDERATION
+#     in .env, so they sit inert. Don't delete them without testing first - see note below.
+#
+# Before first run:
+#   1. cp .env.example .env and fill in NEODB_SECRET_KEY, NEODB_SITE_DOMAIN, NEODB_SITE_NAME
+#   2. set NEODB_DATA to a real path on disk (defaults to ../data below)
+#   3. docker compose run --rm migration   (run once before starting the rest)
+#   4. docker compose up -d
+#
+# If you ever want to test removing Takahe entirely: comment out takahe-web,
+# takahe-stator, takahe-db, and the TAKAHE_DB_URL line in migration's env_file
+# stack, then check whether `migration` still completes and core NeoDB pages
+# (marking an item, browsing catalog) still work before assuming it's safe.
+
+#services:
+
+
+
+
+  ryot-db:
+    container_name: ryot-db
+    restart: unless-stopped
+    image: postgres:18-alpine
+    environment:
+      - POSTGRES_PASSWORD=${RYOT_DB_PASSWORD}
+    volumes:
+      - ${HOME_DIR}/docker/ryot/pg_data:/var/lib/postgresql
+    networks:
+      - ryot
+
+  ryot:
+    image: ignisda/ryot:v10
+    restart: unless-stopped
+    container_name: ryot
+    ports:
+      - "8100:8000"
+    environment:
+      - SERVER_ADMIN_ACCESS_TOKEN=${RYOT_ACCESS_TOKEN}
+      - DATABASE_URL=${RYOT_DB_URL}
+    networks:
+      - ryot
+
+
+
+
+
+
+
+
+
+
+
+  neodb-cache:
+    image: redis:alpine
+    container_name: neodb-cache
+    restart: unless-stopped
+    networks: 
+      - neodb
+    command: redis-server --save 60 1 --loglevel warning
+    volumes:
+      - ${HOME_DIR}/docker/neodb/redis:/data
+
+  neodb-search:
+    image: typesense/typesense:30.2
+    container_name: neodb-search
+    restart: unless-stopped
+    networks: 
+      - neodb
+    environment:
+      GLOG_minloglevel: 2
+    volumes:
+      - ${HOME_DIR}/docker/neodb/typesense:/data
+    command: "--data-dir /data --api-key=eggplant"
+    # NOTE: the eggplant api key is upstream's default/example value, referenced
+    # by NEODB_SEARCH_URL in .env.example. Change both together if you change it.
+
+  neodb-db:
+    image: postgres:14-alpine
+    container_name: neodb-db
+    restart: unless-stopped
+    networks: 
+      - neodb
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "neodb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    environment:
+      - POSTGRES_DB=neodb
+      - POSTGRES_USER=neodb
+      - POSTGRES_PASSWORD=${NEODB_DB_PASSWORD}
+    volumes:
+      - ${HOME_DIR}/docker/neodb/neodb-db:/var/lib/postgresql/data
+    # NOTE: aubergine is upstream's default/example password, referenced by
+    # NEODB_DB_URL in .env.example. Change both together if you change it.
+
+  neodb-takahe-db:
+    image: postgres:14-alpine
+    container_name: neodb-takahe-db
+    restart: unless-stopped
+    networks: 
+      - neodb
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "takahe"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    environment:
+      - POSTGRES_DB=takahe
+      - POSTGRES_USER=takahe
+      - POSTGRES_PASSWORD=${NEODB_DB_PASSWORD}
+    volumes:
+      - ${HOME_DIR}/docker/neodb/takahe-db:/var/lib/postgresql/data
+
+  migration:
+    image: neodb/neodb:latest
+    container_name: neodb-migration
+    restart: "no"
+    env_file: ${HOME_DIR}/docker/neodb/.env
+    networks: 
+      - neodb
+    command: /bin/neodb-init
+    volumes:
+      - ${HOME_DIR}/docker/neodb/neodb-media:/www/m
+      - ${HOME_DIR}/docker/neodb/takahe-media:/www/media
+    depends_on:
+      neodb-db:
+        condition: service_healthy
+      neodb-takahe-db:
+        condition: service_healthy
+      neodb-search:
+        condition: service_started
+      neodb-cache:
+        condition: service_started
+
+  neodb-web:
+    image: neodb/neodb:latest
+    container_name: neodb-web
+    restart: unless-stopped
+    env_file: ${HOME_DIR}/docker/neodb/.env
+    networks: 
+      - neodb
+    command: /neodb-venv/bin/gunicorn boofilsic.wsgi -w 4 --preload --max-requests 2000 --timeout 60 -b 0.0.0.0:8000
+    healthcheck:
+      test: ["CMD", "wget", "-qO/tmp/test", "--header", "X-Forwarded-Proto: https", "http://127.0.0.1:8000/nodeinfo/2.0/"]
+    volumes:
+      - ${HOME_DIR}/docker/neodb/neodb-media:/www/m
+      - ${HOME_DIR}/docker/neodb/takahe-media:/www/media
+      - ${HOME_DIR}/docker/neodb/www-root:/www/root
+    depends_on:
+      migration:
+        condition: service_completed_successfully
+
+  neodb-worker:
+    image: neodb/neodb:latest
+    container_name: neodb-worker
+    restart: unless-stopped
+    networks: 
+      - neodb
+    env_file: ${HOME_DIR}/docker/neodb/.env
+    # full queue list, single worker (matches upstream's own dev-mode pattern,
+    # see neodb.net/development - "one rqworker container will be started,
+    # instead of two"). mastodon/ap queues just sit idle with federation off.
+    command: neodb-manage rqworker-pool --num-workers 4 mastodon fetch ap crawl import export cron
+    volumes:
+      - ${HOME_DIR}/docker/neodb/neodb-media:/www/m
+      - ${HOME_DIR}/docker/neodb/takahe-media:/www/media
+    depends_on:
+      migration:
+        condition: service_completed_successfully
+
+  neodb-takahe-web:
+    image: neodb/neodb:latest
+    container_name: neodb-takahe-web
+    restart: unless-stopped
+    env_file: ${HOME_DIR}/docker/neodb/.env
+    networks: 
+      - neodb
+    command: /neodb-venv/bin/gunicorn --chdir /takahe takahe.wsgi -w 4 --max-requests 2000 --timeout 60 --preload -b 0.0.0.0:8000
+    healthcheck:
+      test: ["CMD", "wget", "-qO/tmp/test", "--header", "X-Forwarded-Proto: https", "http://127.0.0.1:8000/api/v1/instance"]
+    volumes:
+      - ${HOME_DIR}/docker/neodb/takahe-media:/www/media
+      - ${HOME_DIR}/docker/neodb/takahe-cache:/www/cache
+    depends_on:
+      migration:
+        condition: service_completed_successfully
+
+  neodb-takahe-stator:
+    image: neodb/neodb:latest
+    container_name: neodb-takahe-stator
+    restart: unless-stopped
+    env_file: ${HOME_DIR}/docker/neodb/.env
+    command: takahe-manage runstator
+    networks: 
+      - neodb
+    stop_signal: SIGINT
+    volumes:
+      - ${HOME_DIR}/docker/neodb/takahe-media:/www/media
+      - ${HOME_DIR}/docker/neodb/takahe-cache:/www/cache
+    depends_on:
+      migration:
+        condition: service_completed_successfully
+
+  neodb-nginx:
+    image: neodb/neodb:latest
+    container_name: neodb-nginx
+    restart: unless-stopped
+    user: "root:root"
+    env_file: ${HOME_DIR}/docker/neodb/.env
+    command: nginx-start
+    environment:
+      NEODB_WEB_SERVER: neodb-web:8000
+      NEODB_API_SERVER: neodb-web:8000   # same container as web - no separate api service
+      TAKAHE_WEB_SERVER: neodb-takahe-web:8000
+      NGINX_CONF: /neodb/misc/nginx.conf.d/neodb.conf
+    volumes:
+      - ${HOME_DIR}/docker/neodb/www-root:/www/root
+      - ${HOME_DIR}/docker/neodb/neodb-media:/www/m
+      - ${HOME_DIR}/docker/neodb/takahe-media:/www/media
+      - ${HOME_DIR}/docker/neodb/nginx-log:/var/log/nginx
+    depends_on:
+      neodb-web:
+        condition: service_started
+      neodb-takahe-web:
+        condition: service_started
+    ports:
+      - 8045:8000
+    networks:
+      - neodb
+      - proxy
+    labels:
+      - "traefik.enable=true"
+
+      - "traefik.http.routers.neodb.rule=Host(`media.${DOMAIN}`)"
+      - "traefik.http.routers.neodb.entrypoints=web"
+      - "traefik.http.services.neodb.loadbalancer.server.port=8000"
+
+
+
+  # optional: drop into a shell inside the app image for debugging/manage.py commands
+  shell:
+    image: neodb/neodb:latest
+    container_name: neodb-shell
+    env_file: ${HOME_DIR}/docker/neodb/.env
+    command: bash
+    networks: 
+      - neodb
+    profiles: ["tools"]
+
+
+  romm:
+    image: rommapp/romm:latest
+    container_name: romm
+      #network_mode: "service:gluetun-media"
+    restart: unless-stopped
+    environment:
+      - DB_HOST=romm-db
+      - DB_NAME=romm # Should match MARIADB_DATABASE in mariadb
+      - DB_USER=romm-user # Should match MARIADB_USER in mariadb
+      - DB_PASSWD=${ROMM_DB_PASSWORD} # Should match MARIADB_PASSWORD in mariadb
+      - ROMM_AUTH_SECRET_KEY=${ROMM_SECRET_KEY}
+      - SCREENSCRAPER_USER=${SCREENSCRAPER_USER}
+      - SCREENSCRAPER_PASSWORD=${SCREENSCRAPER_PASSWORD}
+        #- RETROACHIEVEMENTS_API_KEY=
+        #- STEAMGRIDDB_API_KEY=
+        #- HASHEOUS_API_ENABLED=true
+    volumes:
+      - romm_resources:/romm/resources # Resources fetched from IGDB (covers, screenshots, etc.)
+      - romm_redis_data:/redis-data # Cached data for background tasks
+      - ${STORAGE_DRIVE}/Games:/romm/library
+      - ${STORAGE_DRIVE}/Games/assets:/romm/assets
+      - ${HOME_DIR}/docker/romm/data:/romm/config # (Optional) Path where config.yml is stored
+    ports:
+      - 8181:8080
+    depends_on:
+      #- gluetun-media
+      romm-db:
+        condition: service_healthy
+        restart: true
+    networks:
+      - romm
+      - proxy
+    labels:
+      - "traefik.enable=true"
+
+      - "traefik.http.routers.romm.rule=Host(`games.${DOMAIN}`)"
+      - "traefik.http.routers.romm.entrypoints=web"
+      - "traefik.http.services.romm.loadbalancer.server.port=8080"
+
+
+
+  romm-db:
+    image: mariadb:latest
+    container_name: romm-db
+    networks:
+      - romm
+      #network_mode: "service:gluetun-media"
+    restart: unless-stopped
+    environment:
+      - MARIADB_ROOT_PASSWORD=${ROMM_DB_PASSWORD}
+      - MARIADB_DATABASE=romm
+      - MARIADB_USER=romm-user
+      - MARIADB_PASSWORD=${ROMM_DB_PASSWORD}
+        #- DB_PORT=3307
+    volumes:
+      - ${HOME_DIR}/docker/romm/mysql_data:/var/lib/mysql
+        # depends_on:
+      #- gluetun-media
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      start_period: 60s
+      start_interval: 20s
+      interval: 20s
+      timeout: 10s
+      retries: 10
+
+  
+volumes:
+  romm_resources:
+  romm_redis_data:
+
+
+
+networks:
+  arr:
+    driver: bridge
+  grimmory:
+    driver: bridge
+  ryot:
+    driver: bridge
+  neodb:
+    driver: bridge
+  romm:
+    driver: bridge
+  proxy:
+    external: true
+  media:
+    external: true

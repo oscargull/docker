@@ -1,0 +1,323 @@
+# https://gethomepage.dev/configs/services/
+# el punto de cada tarjeta indica si el servicio responde por HTTP
+
+- Documentos y notas:
+    - "Paperless":
+        icon: paperless-ngx.png
+        href: https://docs.{{HOMEPAGE_VAR_DOMAIN}}
+        description: Archivo de documentos con OCR
+        siteMonitor: http://paperless-web:8000
+    - "AFFiNE":
+        icon: affine.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:3011
+        description: Notas, pizarras y bases de datos
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:3011
+    - "Open Notebook":
+        icon: open-notebook.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:8502
+        description: Cuadernos de investigación con IA
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:8502
+    - "Penpot":
+        icon: penpot.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:9001
+        description: Diseño de interfaces
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:9001
+    - "Karakeep":
+        icon: karakeep.png
+        href: https://links.{{HOMEPAGE_VAR_DOMAIN}}
+        description: Marcadores y páginas guardadas
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:3000
+    - "Shiori":
+        icon: shiori.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:8087
+        description: Marcadores
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:8087
+
+- Día a día:
+    - "Vikunja":
+        icon: vikunja.png
+        href: https://tasks.{{HOMEPAGE_VAR_DOMAIN}}
+        description: Tareas y proyectos
+        siteMonitor: http://vikunja:3456
+    - "Radicale":
+        icon: radicale.png
+        href: https://agenda.{{HOMEPAGE_VAR_DOMAIN}}
+        description: Calendario y contactos
+        siteMonitor: http://radicale:5232
+    - "Mealie":
+        icon: mealie.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:9925
+        description: Recetas y menús
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:9925
+    - "Grocy":
+        icon: grocy.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:9283
+        description: Despensa y hogar
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:9283
+    - "NutriTrace":
+        icon: mdi-food-apple
+        href: https://track.{{HOMEPAGE_VAR_DOMAIN}}
+        description: Registro de comidas
+        siteMonitor: http://nutritrace:3001
+    - "wger":
+        icon: wger.png
+        href: https://gym.{{HOMEPAGE_VAR_DOMAIN}}
+        description: Entrenamientos
+        siteMonitor: http://wger-nginx:80
+    - "Firefly III":
+        icon: firefly-iii.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:8084
+        description: Finanzas personales
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:8084
+    - "rotki":
+        icon: rotki.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:8085
+        description: Cartera y contabilidad cripto
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:8085
+    - "Snipe-IT":
+        icon: snipe-it.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:7776
+        description: Inventario de equipos
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:7776
+    - "Koillection":
+        icon: koillection.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:3040
+        description: Colecciones
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:3040
+
+- Vídeo, música y fotos:
+    - "Jellyfin":
+        icon: jellyfin.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:8096
+        description: Películas y series
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:8096
+    - "Navidrome":
+        icon: navidrome.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:4533
+        description: Música
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:4533
+    - "It's MyTabs":
+        icon: mdi-guitar-electric
+        href: https://guitar.{{HOMEPAGE_VAR_DOMAIN}}
+        description: Tablaturas
+        siteMonitor: http://mytabs:47777
+    - "Immich":
+        icon: immich.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:2283
+        description: Fotos del móvil
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:2283
+    - "PhotoPrism":
+        icon: photoprism.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:2342
+        description: Archivo de fotos
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:2342
+    - "Ryot":
+        icon: ryot.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:8100
+        description: Historial de medios
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:8100
+    - "RomM":
+        icon: romm.png
+        href: https://games.{{HOMEPAGE_VAR_DOMAIN}}
+        description: Biblioteca de ROMs
+        siteMonitor: http://romm:8080
+
+- Lectura:
+    - "Audiobookshelf":
+        icon: audiobookshelf.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:8437
+        description: Audiolibros y pódcasts
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:8437
+    - "Grimmory":
+        icon: mdi-bookshelf
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:6060
+        description: Biblioteca de libros
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:6060
+    - "Calibre-Web libros":
+        icon: calibre-web.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:8083
+        description: Libros de Calibre
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:8083
+    - "Calibre-Web cómics":
+        icon: calibre-web.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:8082
+        description: Cómics de Calibre
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:8082
+    - "Komga":
+        icon: komga.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:5600
+        description: Cómics y manga
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:5600
+    - "Komf":
+        icon: mdi-tag-text
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:8095
+        description: Metadatos para Komga
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:8095
+    - "Manatan":
+        icon: mdi-book-open-page-variant
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:4568
+        description: Manga y anime
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:4568
+
+- Feeds y frontends:
+    - "Miniflux":
+        icon: miniflux.png
+        href: https://feed.{{HOMEPAGE_VAR_DOMAIN}}
+        description: Lector de RSS
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:8533
+    - "RSS-Bridge":
+        icon: rss-bridge.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:3001
+        description: Feeds para webs que no los tienen
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:3001
+    - "SearXNG":
+        icon: searxng.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:8555
+        description: Metabuscador
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:8555
+    - "Invidious":
+        icon: invidious.png
+        href: https://video.{{HOMEPAGE_VAR_DOMAIN}}
+        description: YouTube
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:3100
+    - "Nitter":
+        icon: nitter.png
+        href: https://nitter.{{HOMEPAGE_VAR_DOMAIN}}
+        description: X / Twitter
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:3412
+    - "Redlib":
+        icon: redlib.png
+        href: https://reddit.{{HOMEPAGE_VAR_DOMAIN}}
+        description: Reddit
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:4123
+    - "SafeTwitch":
+        icon: mdi-twitch
+        href: https://stream.{{HOMEPAGE_VAR_DOMAIN}}
+        description: Twitch
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:8280
+
+- Descargas:
+    - "Seerr":
+        icon: seerr.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:5055
+        description: Peticiones de películas y series
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:5055
+    - "Sonarr":
+        icon: sonarr.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:8989
+        description: Series
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:8989
+    - "Radarr":
+        icon: radarr.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:7878
+        description: Películas
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:7878
+    - "Bazarr":
+        icon: bazarr.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:6767
+        description: Subtítulos
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:6767
+    - "Alternatrr":
+        icon: mdi-swap-horizontal
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:4747
+        description: Títulos alternativos para Sonarr y Radarr
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:4747
+    - "Jackett":
+        icon: jackett.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:9117
+        description: Indexadores
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:9117
+    - "LazyLibrarian":
+        icon: lazylibrarian.png
+        href: https://library.{{HOMEPAGE_VAR_DOMAIN}}
+        description: Libros y audiolibros
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:5299
+    - "qBittorrent":
+        icon: qbittorrent.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:8123
+        description: Torrents
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:8123
+    - "slskd":
+        icon: slskd.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:5030
+        description: Soulseek
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:5030
+    - "beets":
+        icon: beets.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:8337
+        description: Etiquetado de música
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:8337
+
+- Sincronización:
+    - "Syncthing":
+        icon: syncthing.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:8384
+        description: Carpetas entre dispositivos
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:8384
+    - "Anki Sync":
+        icon: anki.png
+        description: Mazos de Anki, puerto 27701
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:27701/health
+    - "Anytype Sync":
+        icon: anytype.png
+        description: Espacios de Anytype, puerto 33010
+    - "Joplin WebDAV":
+        icon: joplin.png
+        description: Notas de Joplin, puerto 9091
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:9091
+    - "KOReader WebDAV":
+        icon: koreader.png
+        description: Progreso de lectura, puerto 9060
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:9060
+    - "Zotero WebDAV":
+        icon: zotero.png
+        description: Adjuntos de Zotero, puerto 9093
+        siteMonitor: http://zotero-webdav:80
+    - "Gadgetbridge WebDAV":
+        icon: mdi-watch
+        description: Datos de la pulsera, puerto 9050
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:9050
+
+- Infraestructura:
+    - "Forgejo":
+        icon: forgejo.png
+        href: https://git.{{HOMEPAGE_VAR_DOMAIN}}
+        description: Repositorios git
+        siteMonitor: http://forgejo:3003
+    - "Vaultwarden":
+        icon: vaultwarden.png
+        href: https://vw.{{HOMEPAGE_VAR_DOMAIN}}
+        description: Contraseñas
+        siteMonitor: http://vaultwarden
+    - "Portainer":
+        icon: portainer.png
+        href: https://{{HOMEPAGE_VAR_LAN_IP}}:9444
+        description: Contenedores
+        siteMonitor: https://{{HOMEPAGE_VAR_LAN_IP}}:9444
+    - "Traefik":
+        icon: traefik.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:8080
+        description: Proxy inverso
+        siteMonitor: http://traefik:8080/dashboard/
+    - "Gotify":
+        icon: gotify.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:8778
+        description: Notificaciones
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:8778
+    - "Qdrant":
+        icon: qdrant.png
+        href: http://{{HOMEPAGE_VAR_LAN_IP}}:6333/dashboard
+        description: Base de datos vectorial
+        siteMonitor: http://{{HOMEPAGE_VAR_LAN_IP}}:6333/dashboard
+    - "Watchtower":
+        icon: watchtower.png
+        description: Actualiza las imágenes
+    - "Gluetun general":
+        icon: gluetun.png
+        description: VPN de Watchtower y rotki
+    - "Gluetun media":
+        icon: gluetun.png
+        description: VPN de las descargas
+    - "Gluetun archival":
+        icon: gluetun.png
+        description: VPN de feeds y frontends

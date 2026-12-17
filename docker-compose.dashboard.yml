@@ -1,0 +1,277 @@
+services:
+
+  #traefik
+  traefik:
+    image: traefik:v3.6
+    container_name: traefik
+    restart: unless-stopped
+    command:
+      - "--api.insecure=true"  # Dashboard at :8080 (internal only)
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80"
+      - "--entrypoints.websecure.address=:443"
+      # No ACME needed if Caddy handles external TLS
+      - "--providers.docker.network=proxy"  # ← Add this!
+    ports:
+      - "${LAN_IP}:80:80"      # Bind to specific IP, not 0.0.0.0
+      - "8080:8080"  # Dashboard (optional, internal)
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - proxy
+
+  #dockge
+  #grafana
+  #uptime kuma
+  #vaultwarden
+  #gotify
+  #unmanic
+
+  gluetun-general:
+    image: qmcgaw/gluetun
+    container_name: gluetun-general
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    ports:
+      - 8886:8888/tcp # HTTP proxy
+      - 8386:8388/tcp # Shadowsocks
+      - 8386:8388/udp
+
+      - 53:53/tcp
+      - 53:53/udp
+
+      - 8085:80 #rotki
+    volumes:
+      - ${HOME_DIR}/docker/gluetun/general/data:/gluetun
+    environment:
+      - VPN_SERVICE_PROVIDER=mullvad
+      - VPN_TYPE=wireguard
+      #- VPN_TYPE=openvpn
+      #- OPENVPN_USER=${MULLVAD_USER}
+      #- OPENVPN_PASSWORD=
+      - WIREGUARD_PRIVATE_KEY=${MULLVAD_PRIVATE_KEY}
+      - WIREGUARD_ADDRESSES=${MULLVAD_ADDRESS}
+
+      #- LOG_LEVEL=debug
+      - TZ=Europe/Madrid
+      - UPDATER_PERIOD=24h
+      - SERVER_COUNTRIES=${GLUETUN_COUNTRIES}
+      - HTTP_CONTROL_SERVER_AUTH_DEFAULT_ROLE='{"auth":"none"}'
+
+    restart: unless-stopped
+
+
+
+  portainer:
+    image: portainer/portainer-ce:lts
+    container_name: portainer
+    ports:
+      - "8002:8000"
+      - "9444:9443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${HOME_DIR}/docker/portainer/data:/data
+    restart: unless-stopped
+    
+
+
+  watchtower:
+    image: containrrr/watchtower
+    container_name: watchtower
+    #command: --run-once --cleanup
+    network_mode: "service:gluetun-general"
+    depends_on:
+      - gluetun-general
+    environment:
+      - HTTP_PROXY=http://127.0.0.1:8888
+      - HTTPS_PROXY=http://127.0.0.1:8888
+      - DOCKER_API_VERSION=1.44
+    # - WATCHTOWER_POLL_INTERVAL=3600
+    # - WATCHTOWER_NOTIFICATIONS=gotify...
+    # - WATCHTOWER_NOTIFICATION_URL=...
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: unless-stopped
+
+
+
+  homepage:
+    image: ghcr.io/gethomepage/homepage:latest
+    container_name: homepage
+    networks:
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.homepage.rule=Host(`home.${DOMAIN}`)"
+      - "traefik.http.routers.homepage.entrypoints=web"
+      - "traefik.http.services.homepage.loadbalancer.server.port=3000"
+    environment:
+      HOMEPAGE_ALLOWED_HOSTS: ${LAN_IP}:2999,home.${DOMAIN},${HOMEPAGE_CLIENT_IP} #,${TAILSCALE_IP}:2999
+      PUID: ${UID}
+      PGID: ${GID}
+      # read by homepage/config/*.yaml as {{HOMEPAGE_VAR_...}}
+      HOMEPAGE_VAR_LAN_IP: ${LAN_IP}
+      HOMEPAGE_VAR_DOMAIN: ${DOMAIN}
+    ports:
+      - 2999:3000
+    volumes:
+      - ${HOME_DIR}/docker/homepage/config:/app/config
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    restart: unless-stopped
+
+
+
+  gotify:
+    container_name: gotify
+    image: gotify/server
+    ports:
+      - 8778:80
+    volumes:
+      - ${HOME_DIR}/docker/gotify/data/:/app/data
+    environment:
+      - TZ=${TZ}
+
+
+  vaultwarden:
+    image: vaultwarden/server:latest
+    container_name: vaultwarden
+    restart: unless-stopped
+    environment:
+      DOMAIN: "https://vw.${DOMAIN}"
+    volumes:
+      - ${HOME_DIR}/docker/vaultwarden/data/:/data/
+    ports:
+      - 127.0.0.1:7887:80
+    networks:
+      - proxy
+    labels:
+      - "traefik.enable=true"
+
+      - "traefik.http.routers.vaultwarden.rule=Host(`vw.${DOMAIN}`)"
+      - "traefik.http.routers.vaultwarden.entrypoints=web"
+      - "traefik.http.services.vaultwarden.loadbalancer.server.port=80"
+
+
+
+
+     # duckdns:
+      #image: lscr.io/linuxserver/duckdns:latest
+      #container_name: duckdns
+      #networks:
+      # macvlan: #bypasses system vpn
+      # ipv4_address: ${DUCKDNS_ADDRESS}
+      # environment:
+      #- PUID=1000
+      #- PGID=1000
+      #- TZ=Europe/Madrid
+      #- SUBDOMAINS=${DUCKDNS_SUBDOMAIN}
+      #- TOKEN=REDACTED
+      #- LOG_FILE=false
+      #restart: unless-stopped
+
+
+
+#  nginx:
+#    container_name: nginx
+#    image: jc21/nginx-proxy-manager:latest
+#    networks:
+#      macvlan:
+#        ipv4_address: ${NGINX_ADDRESS}
+#    ports:
+#      - '80:80'
+#      - '81:81'
+#      - '443:443'
+#    volumes:
+#      - ${HOME_DIR}/docker/nginx/data:/data
+#      - ${HOME_DIR}/docker/nginx/letsencrypt:/etc/letsencrypt
+#    restart: unless-stopped
+
+
+
+#  authentik-db:
+#    container_name: authentik-db
+#    env_file:
+#    - .env
+#    environment:
+#      POSTGRES_DB: authentik
+#      POSTGRES_PASSWORD: ${AUTHENTIK_DB_PASSWORD}
+#      POSTGRES_USER: authentik
+#    healthcheck:
+#      interval: 30s
+#      retries: 5
+#      start_period: 20s
+#      test:
+#      - CMD-SHELL
+#      - pg_isready -d authentik -U authentik
+#      timeout: 5s
+#    image: docker.io/library/postgres:16-alpine
+#    restart: unless-stopped
+#    volumes:
+#    - ${HOME_DIR}/docker/authentik/pgdata:/var/lib/postgresql/data
+
+#  authentik:
+#    command: server
+#    depends_on:
+#      authentik-db:
+#        condition: service_healthy
+#    env_file:
+#    - .env
+#    environment:
+#      AUTHENTIK_POSTGRESQL__HOST: authentik-db
+#      AUTHENTIK_POSTGRESQL__NAME: authentik
+#      AUTHENTIK_POSTGRESQL__PASSWORD: ${AUTHENTIK_DB_PASSWORD}
+#      AUTHENTIK_POSTGRESQL__USER: authentik
+#      AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY}
+#    image: ghcr.io/goauthentik/server:2025.12.3
+#    container_name: authentik
+#    ports:
+#    - 9000:9000 #http
+#    - 9443:9443 #https
+#    restart: unless-stopped
+#    volumes:
+#    - ${HOME_DIR}/docker/authentik/data:/data
+#    - ${HOME_DIR}/docker/authentik/custom-templates:/templates
+
+#  authentik-worker:
+#    command: worker
+#    depends_on:
+#      authentik-db:
+#        condition: service_healthy
+#    env_file:
+#    - .env
+#    environment:
+#      AUTHENTIK_POSTGRESQL__HOST: authentik-db
+#      AUTHENTIK_POSTGRESQL__NAME: authentik
+#      AUTHENTIK_POSTGRESQL__PASSWORD: ${AUTHENTIK_DB_PASSWORD}
+#      AUTHENTIK_POSTGRESQL__USER: authentik
+#      AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY}
+#    image: ghcr.io/goauthentik/server:2025.12.3
+#    restart: unless-stopped
+#    user: root
+#    container_name: authentik-worker
+#    volumes:
+#    - /var/run/docker.sock:/var/run/docker.sock
+#    - ${HOME_DIR}/docker/authentik/data:/data
+#    - ${HOME_DIR}/docker/authentik/certs:/certs
+#    - ${HOME_DIR}/docker/authentik/custom-templates:/templates
+
+
+
+
+
+
+networks:
+  proxy:
+    external: true
+  macvlan:
+    driver: macvlan
+    driver_opts:
+      parent: end0
+    ipam:
+      config:
+        - subnet: "${MACVLAN_SUBNET}"
+          gateway: "${MACVLAN_GATEWAY}"
+          ip_range: "${MACVLAN_IP_RANGE}"

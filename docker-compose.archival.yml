@@ -1,0 +1,909 @@
+services:
+
+  gluetun-archival:
+    image: qmcgaw/gluetun
+    container_name: gluetun-archival
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    ports:
+      - 8888:8888/tcp # HTTP proxy
+      - 8388:8388/tcp # Shadowsocks
+      - 8388:8388/udp
+
+      - 3001:3001/tcp # rss-bridge
+      - 8086:8086 #podgrab
+      - 8070:80 #fresh-rss
+      - 3000:3000 #linkwarden/karakeep
+      - 3100:3100 #invidious
+      - 8280:8280 # safetwitch frontend
+      - 7100:7000 # safetwitch backend
+      - 4123:8081 # redlib
+      - 3412:8008 # nitter
+      - 3011:3010 # affine
+      - 8087:8087 # shiori
+        #- 8001:8001 # tubearchivist
+    #  - 8008:8010 # archivebox
+      - 8555:8080 # searxng
+     # - 8437:8437 # audiobookshelf
+      - 8533:8082  # miniflux
+        # - 4000:4000 #zotero http
+        # - 4001:4001 # zotero https
+      #- 8481:80 # ttrss
+
+    volumes:
+      - ${HOME_DIR}/docker/gluetun/archival/data:/gluetun
+    environment:
+      - VPN_SERVICE_PROVIDER=nordvpn # "mullvad"
+      - VPN_TYPE=wireguard
+      #- VPN_TYPE=openvpn
+      #- OPENVPN_USER=
+      #- OPENVPN_PASSWORD=
+      #- WIREGUARD_PRIVATE_KEY=${MULLVAD_PRIVATE_KEY}
+      #- WIREGUARD_ADDRESSES=${MULLVAD_ADDRESS}
+      - WIREGUARD_PRIVATE_KEY=${NORDVPN_PRIVATE_KEY}
+
+      - TZ=Europe/Madrid
+      #- SERVER_COUNTRIES=${GLUETUN_COUNTRIES}
+      #- UPDATER_PERIOD=24h
+
+     # - HTTP_CONTROL_SERVER_AUTH=none
+      - HTTP_CONTROL_SERVER_AUTH_DEFAULT_ROLE='{"auth":"none"}'
+
+
+    restart: unless-stopped
+    networks:
+      - proxy
+      - miniflux
+      - affine
+     # - rss
+    # - gluetun-archival
+    labels:
+      - "traefik.enable=true"
+
+      - "traefik.http.routers.invidious.rule=Host(`video.${DOMAIN}`)"
+      - "traefik.http.routers.invidious.entrypoints=web"
+      - "traefik.http.routers.invidious.service=invidious"
+      - "traefik.http.services.invidious.loadbalancer.server.port=3100"
+
+      - "traefik.http.routers.safetwitch-frontend.rule=Host(`stream.${DOMAIN}`)"
+      - "traefik.http.routers.safetwitch-frontend.entrypoints=web"
+      - "traefik.http.routers.safetwitch-frontend.service=safetwitch-frontend"
+      - "traefik.http.services.safetwitch-frontend.loadbalancer.server.port=8280"
+
+      - "traefik.http.routers.safetwitch-backend.rule=Host(`twitch.${DOMAIN}`)"
+      - "traefik.http.routers.safetwitch-backend.entrypoints=web"
+      - "traefik.http.routers.safetwitch-backend.service=safetwitch-backend"
+      - "traefik.http.services.safetwitch-backend.loadbalancer.server.port=7000"
+
+      - "traefik.http.routers.redlib.rule=Host(`reddit.${DOMAIN}`)"
+      - "traefik.http.routers.redlib.entrypoints=web"
+      - "traefik.http.routers.redlib.service=redlib"
+      - "traefik.http.services.redlib.loadbalancer.server.port=8081"
+
+      - "traefik.http.routers.nitter.rule=Host(`nitter.${DOMAIN}`)"
+      - "traefik.http.routers.nitter.entrypoints=web"
+      - "traefik.http.routers.nitter.service=nitter"
+      - "traefik.http.services.nitter.loadbalancer.server.port=8008"
+      #broken
+    #  - "traefik.http.routers.rssbridge.rule=Host(`rss.${DOMAIN}`)"
+    #  - "traefik.http.routers.rssbridge.entrypoints=web"
+    #  - "traefik.http.routers.rssbridge.service=rss-bridge"
+    #  - "traefik.http.services.rssbridge.loadbalancer.server.port=3001"
+
+      - "traefik.http.routers.miniflux.rule=Host(`feed.${DOMAIN}`)"
+      - "traefik.http.routers.miniflux.entrypoints=web"
+      - "traefik.http.routers.miniflux.service=miniflux"
+      - "traefik.http.services.miniflux.loadbalancer.server.port=8082"
+
+      - "traefik.http.routers.karakeep.rule=Host(`links.${DOMAIN}`)"
+      - "traefik.http.routers.karakeep.entrypoints=web"
+      - "traefik.http.routers.karakeep.service=karakeep"
+      - "traefik.http.services.karakeep.loadbalancer.server.port=3000"
+
+
+      - "traefik.http.routers.podgrab.rule=Host(`podcasts.${DOMAIN}`)"
+      - "traefik.http.routers.podgrab.entrypoints=web"
+      - "traefik.http.routers.podgrab.service=podgrab"
+      - "traefik.http.services.podgrab.loadbalancer.server.port=8086"
+
+  tor:
+    image: leplusorg/tor
+    container_name: tor
+    #network_mode: "service:rss-bridge"
+    network_mode: "service:gluetun-archival"
+    #networks:
+    #  - rss
+    #  - gluetun-archival
+    #ports:
+     # - 9050:9050
+   #   - 9051:9051
+   # volumes:
+   #   - ${HOME_DIR}/docker/tor/config:/etc/tor
+   #   - ${HOME_DIR}/docker/tor/data:/var/lib/tor
+    depends_on:
+     # - rss-bridge
+       - gluetun-archival
+    restart: unless-stopped
+
+
+
+  rss-bridge:
+    image: rssbridge/rss-bridge:latest
+    container_name: rss-bridge
+    network_mode: "service:gluetun-archival"
+    #networks:
+    #  - rss
+    #  - gluetun-archival
+    #ports:
+    #  - "3001:80"
+    environment:
+      - all_proxy=socks5h://127.0.0.1:9050
+      #- all_proxy=socks5h://gluetun-archival:9050
+      - PORT=3001
+      - HTTP_PORT=3001
+    volumes:
+      - ${HOME_DIR}/docker/rss-bridge/data:/config
+    depends_on:
+      - gluetun-archival
+    restart: unless-stopped
+
+
+
+  searxng:
+    container_name: searxng
+    network_mode: "service:gluetun-archival"
+    image: docker.io/searxng/searxng:latest
+    restart: unless-stopped
+    depends_on:
+      - gluetun-archival
+   # ports:
+   #   - 8556:8080
+  #    - ${SEARXNG_HOST:+${SEARXNG_HOST}:}${SEARXNG_PORT:-8080}:${SEARXNG_PORT:-8080}
+    env_file: ${HOME_DIR}/docker/searxng/.env
+    #networks:
+    #  - searxng
+    volumes:
+      - ${HOME_DIR}/docker/searxng/config/:/etc/searxng/:Z
+      - ${HOME_DIR}/docker/searxng/data:/var/cache/searxng/
+
+  searxng-cache:
+    container_name: searxng-cache
+    network_mode: "service:gluetun-archival"
+    image: docker.io/valkey/valkey:9-alpine
+    command: valkey-server --save 30 1 --loglevel warning
+    restart: unless-stopped
+    #networks:
+    #  - searxng
+    depends_on:
+      - gluetun-archival
+    volumes:
+      #- ${HOME_DIR}/docker/searxng/valkey-data:/data/
+      - searxng_cache_data:/data/
+
+
+  invidious:
+    image: quay.io/invidious/invidious:latest-arm64
+    container_name: invidious
+    #ports:
+    #  - "3100:3100"
+    network_mode: "service:gluetun-archival"
+    #networks:
+    #  - gluetun-archival
+    #  - invidious
+    restart: unless-stopped
+    environment:
+      INVIDIOUS_CONFIG: |
+        db:
+          dbname: invidious
+          user: kemal
+          password: ${INVIDIOUS_DB_PASSWORD}
+          host: localhost #or invidious-db
+         # port: 5432
+          port: 5433
+        check_tables: true
+        invidious_companion:
+          - private_url: "http://localhost:8282/companion" #http://companion:8282/companion"
+         # - private_url: "http://invidious-companion:8282/companion"
+        invidious_companion_key: ${INVIDIOUS_COMPANION_KEY}
+        port: 3100
+        external_port: 3100
+        domain: ${LAN_IP}
+        # https_only: false
+        # statistics_enabled: false
+        hmac_key: ${INVIDIOUS_HMAC_KEY}
+    healthcheck:
+      test: wget -nv --tries=1 --spider http://127.0.0.1:3100/api/v1/trending || exit 1
+      interval: 30s
+      timeout: 5s
+      retries: 2
+    depends_on:
+      - invidious-db
+      - gluetun-archival
+
+  invidious-companion:
+    image: quay.io/invidious/invidious-companion:latest
+    container_name: invidious-companion
+    environment:
+      - SERVER_SECRET_KEY=${INVIDIOUS_COMPANION_KEY}
+      #- PO_TOKEN_TEST_VIDEO=
+    restart: unless-stopped
+    network_mode: "service:gluetun-archival"
+    #networks:
+    #  - gluetun-archival
+    #  - invidious
+    #ports:
+    #- "8282:8282"
+    cap_drop:
+      - ALL
+    read_only: true
+    volumes:
+      - ${HOME_DIR}/docker/invidious/companion-cache:/var/tmp/youtubei.js:rw
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      - gluetun-archival
+
+  invidious-db:
+    image: docker.io/library/postgres:14
+    container_name: invidious-db
+    network_mode: "service:gluetun-archival"
+    #networks:
+    #  - gluetun-archival
+    #  - invidious
+    restart: unless-stopped
+    command: -p 5433
+    volumes:
+      - ${HOME_DIR}/docker/invidious/pgdata:/var/lib/postgresql/data
+      - ${HOME_DIR}/docker/invidious/config/sql:/config/sql
+      - ${HOME_DIR}/docker/invidious/init-invidious-db.sh:/docker-entrypoint-initdb.d/init-invidious-db.sh
+    environment:
+      POSTGRES_DB: invidious
+      POSTGRES_USER: kemal
+      POSTGRES_PASSWORD: ${INVIDIOUS_DB_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+    depends_on:
+      - gluetun-archival
+
+
+  shiori:
+    container_name: shiori
+    image: ghcr.io/go-shiori/shiori
+    network_mode: "service:gluetun-archival"
+    #ports:
+    #  "8080"
+    volumes:
+      - ${HOME_DIR}/docker/shiori/data:/shiori
+    environment: 
+     - SHIORI_HTTP_PORT=8087
+    restart: unless-stopped
+
+  karakeep:
+    container_name: karakeep
+    image: ghcr.io/karakeep-app/karakeep:latest
+    restart: unless-stopped
+    volumes:
+      # By default, the data is stored in a docker volume called "data".
+      # If you want to mount a custom directory, change the volume mapping to:
+      # - /path/to/your/directory:/data
+      - ${HOME_DIR}/docker/karakeep/data:/data
+    #ports:
+    #  - 3000:3000
+    network_mode: "service:gluetun-archival"
+#    env_file:
+#      - .env
+    depends_on:
+      - gluetun-archival
+    environment:
+      NEXTAUTH_SECRET: ${KARAKEEP_SECRET}
+      MEILI_ADDR: http://localhost:7700
+      BROWSER_WEB_URL: http://localhost:9222
+      # OPENAI_API_KEY: ...
+
+      # You almost never want to change the value of the DATA_DIR variable.
+      # If you want to mount a custom directory, change the volume mapping above instead.
+      DATA_DIR: /data # DON'T CHANGE THIS
+
+  karakeep-browser:
+    container_name: karakeep-browser
+    network_mode: "service:gluetun-archival"
+    depends_on:
+     - gluetun-archival
+    image: gcr.io/zenika-hub/alpine-chrome:124
+    restart: unless-stopped
+    command:
+      - --no-sandbox
+      - --disable-gpu
+      - --disable-dev-shm-usage
+      - --remote-debugging-address=0.0.0.0
+      - --remote-debugging-port=9222
+      - --hide-scrollbars
+
+  karakeep-search:
+    container_name: karakeep-search
+    network_mode: "service:gluetun-archival"
+    depends_on:
+      - gluetun-archival
+    image: getmeili/meilisearch:v1.13.3
+    restart: unless-stopped
+   # env_file:
+   #   - .env
+    environment:
+      MEILI_NO_ANALYTICS: "true"
+    volumes:
+      - ${HOME_DIR}/docker/karakeep/meili_data:/meili_data
+
+
+
+
+
+  affine-server:
+    image: ghcr.io/toeverything/affine:stable
+    container_name: affine-server
+    network_mode: "service:gluetun-archival"
+    #ports:
+    #  - '3011:3011'
+    depends_on:
+      affine-cache:
+        condition: service_healthy
+      affine-db:
+        condition: service_healthy
+      affine-migration:
+        condition: service_completed_successfully
+      gluetun-archival:
+        condition: service_started
+    volumes:
+      - ${HOME_DIR}/docker/affine/data/storage:/root/.affine/storage
+      - ${HOME_DIR}/docker/affine/config:/root/.affine/config
+    environment:
+      - REDIS_SERVER_HOST=affine-cache
+      - DATABASE_URL=postgresql://affine@affine-db:5432/affine
+      - AFFINE_INDEXER_ENABLED=false
+    restart: unless-stopped
+
+  affine-migration:
+    image: ghcr.io/toeverything/affine:stable
+    container_name: affine-migration
+    volumes:
+      - ${HOME_DIR}/docker/affine/data/storage:/root/.affine/storage
+      - ${HOME_DIR}/docker/affine/config:/root/.affine/config
+    command: ['sh', '-c', 'node ./scripts/self-host-predeploy.js']
+    environment:
+      - REDIS_SERVER_HOST=affine-cache
+      - DATABASE_URL=postgresql://affine@affine-db:5432/affine
+      - AFFINE_INDEXER_ENABLED=false
+    networks:
+      - affine
+    depends_on:
+      affine-db:
+        condition: service_healthy
+      affine-cache:
+        condition: service_healthy
+
+  affine-cache:
+    image: redis
+    container_name: affine-cache
+    networks: 
+      - affine
+    healthcheck:
+      test: ['CMD', 'redis-cli', '--raw', 'incr', 'ping']
+      interval: 20s
+      timeout: 10s
+      retries: 10
+    restart: unless-stopped
+
+  affine-db:
+    image: pgvector/pgvector:pg16
+    container_name: affine-db
+    networks: 
+      - affine
+    volumes:
+      - ${HOME_DIR}/docker/affine/data/postgres:/var/lib/postgresql/data
+    environment:
+      POSTGRES_USER: affine
+      POSTGRES_DB: affine
+      POSTGRES_INITDB_ARGS: '--data-checksums'
+      POSTGRES_HOST_AUTH_METHOD: trust
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'affine', '-d', 'affine']
+      interval: 20s
+      timeout: 10s
+      retries: 10
+    restart: unless-stopped
+
+
+
+  redlib:
+    image: quay.io/redlib/redlib:latest
+    restart: unless-stopped
+    container_name: "redlib"
+  #  ports:
+  #    - 4213:8080 # Specify `127.0.0.1:8080:8080` instead if using a reverse proxy
+    user: nobody
+    env_file:
+      - ${HOME_DIR}/docker/redlib/.env
+    read_only: true
+    environment:
+      PORT: 8081
+    security_opt:
+      - no-new-privileges:true
+      # - seccomp=seccomp-redlib.json
+    cap_drop:
+      - ALL
+    network_mode: "service:gluetun-archival"
+    depends_on:
+      - gluetun-archival
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "--tries=1", "http://localhost:8080/settings"]
+      interval: 5m
+      timeout: 3s
+
+
+
+
+
+  audiobookshelf:
+    container_name: audiobookshelf
+    image: ghcr.io/advplyr/audiobookshelf:latest
+    #network_mode: "service:gluetun-archival"
+    #depends_on:
+     # - gluetun-archival
+    environment:
+      - PORT=8437
+      - SSRF_REQUEST_FILTER_WHITELIST=exiledonline.com
+    ports:
+      - 8437:8437
+    volumes:
+      #- ./audiobooks:/audiobooks
+      - ${STORAGE_DRIVE}/Audio/Podcasts:/podcasts
+      - ${HOME_DIR}/docker/audiobookshelf/metadata:/metadata
+      - ${HOME_DIR}/docker/audiobookshelf/config:/config
+    restart: unless-stopped
+    user: ${UID}:${GID}
+
+  nitter:
+    image: zedeus/nitter:latest-arm64
+    container_name: nitter
+    network_mode: "service:gluetun-archival"
+    #ports:
+    #  - "3412:8080":8008 
+    volumes:
+      - ${HOME_DIR}/docker/nitter/config/nitter.conf:/src/nitter.conf:Z,ro
+      - ${HOME_DIR}/docker/nitter/config/sessions.jsonl:/src/sessions.jsonl:Z,ro # Run get_sessions.py to get the credentials
+    depends_on:
+      - nitter-redis
+      - gluetun-archival
+    restart: unless-stopped
+    healthcheck:
+      test: wget -nv --tries=1 --spider http://127.0.0.1:8080/Jack/status/20 || exit 1
+      interval: 30s
+      timeout: 5s
+      retries: 2
+    user: ${UID}:${GID}
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+
+
+  nitter-redis:
+    image: redis:6-alpine
+    network_mode: "service:gluetun-archival"
+    depends_on:
+      - gluetun-archival
+    container_name: nitter-redis
+    command: redis-server --save 60 1 --loglevel warning
+    volumes:
+      - ${HOME_DIR}/docker/nitter/redis_data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: redis-cli ping
+      interval: 30s
+      timeout: 5s
+      retries: 2
+    user: ${UID}:${GID}
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+
+
+
+
+
+  freshrss:
+    image: lscr.io/linuxserver/freshrss:latest
+    container_name: freshrss
+    network_mode: "service:gluetun-archival"
+    environment:
+      - PUID=${UID}
+      - PGID=${GID}
+      - TZ=Europe/Madrid
+    volumes:
+      - ${HOME_DIR}/docker/freshrss/data:/config
+    #ports:
+    #  - 8070:80
+    depends_on:
+      - gluetun-archival
+    restart: unless-stopped
+
+
+
+
+  miniflux:
+    image: miniflux/miniflux:latest
+    #ports:
+    #  - "80:8080"
+    container_name: miniflux
+    depends_on:
+      miniflux-db:
+        condition: service_healthy
+    network_mode: "service:gluetun-archival"
+   # networks:
+   #   - miniflux
+    environment:
+      - DATABASE_URL=${MINIFLUX_DB_URL}
+      - RUN_MIGRATIONS=1
+      - CREATE_ADMIN=1
+      - ADMIN_USERNAME=admin
+      - ADMIN_PASSWORD=${MINIFLUX_PASSWORD}
+      - PORT=8082
+      - FETCHER_ALLOW_PRIVATE_NETWORKS=1
+      - BASE_URL=https://feed.${DOMAIN}  # must match your actual external URL
+
+  miniflux-db:
+    image: postgres:18
+    container_name: miniflux-db
+    networks:
+      - miniflux
+  #  network_mode: "service:gluetun-archival"
+    environment:
+      - POSTGRES_USER=miniflux
+      - POSTGRES_PASSWORD=${MINIFLUX_DB_PASSWORD}
+      - POSTGRES_DB=miniflux
+    volumes:
+      # You may have to adjust the volume path depending on the version of Postgres
+      # Postgres 18 uses /var/lib/postgresql
+      # Postgres 17 and below uses /var/lib/postgresql/data
+      # See https://hub.docker.com/_/postgres#pgdata
+      - ${HOME_DIR}/docker/miniflux/pg_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "miniflux"]
+      interval: 10s
+      start_period: 30s
+
+
+#  ttrss-db:
+#    container_name: ttrss-db
+#    env_file:
+#      - ${HOME_DIR}/docker/ttrss/.env
+#    image: postgres:17-alpine
+#    restart: unless-stopped
+    #networks:
+    #  - rss
+#    network_mode: "service:gluetun-archival"
+#    depends_on:
+#      - gluetun-archival
+#    environment:
+#      - POSTGRES_USER=postgres
+#      - POSTGRES_PASSWORD=${TTRSS_DB_PASSWORD}  
+#      - POSTGRES_DB=postgres
+#    volumes:
+#      - ${HOME_DIR}/docker/ttrss/pg_data:/var/lib/postgresql/data
+
+  #ttrss-app:
+#  app: #ttrss' nginx has 'app' hostname hardcoded
+#    image: supahgreg/tt-rss:latest
+#    container_name: ttrss-app 
+    #networks:
+    #  rss:
+    #    aliases:
+    #      - app   # ← for nginx
+    #hostname: app
+#    network_mode: "service:gluetun-archival"
+#    restart: unless-stopped
+#    env_file:
+#      - ${HOME_DIR}/docker/ttrss/.env
+#    environment:
+#      - TTRSS_DB_HOST=localhost
+    #  - TTRSS_DB_USER=postgres
+    #  - TTRSS_DB_NAME=postgres
+    #  - TTRSS_DB_PASS=${TTRSS_DB_PASSWORD}  # ← Same variable
+      #- HTTP_PORT=8380  # ← Avoids port conflict
+    #ports:
+    #  - 8481:80
+    #extra_hosts:
+    #  - "rss-bridge:127.0.0.1"
+#    volumes:
+#      - ${HOME_DIR}/docker/ttrss/data:/var/www/html
+#      - ${HOME_DIR}/docker/ttrss/config.d:/opt/tt-rss/config.d:ro
+#    depends_on:
+#      - ttrss-db
+#      - gluetun-archival
+
+#  ttrss-worker-updater:
+#    container_name: ttrss-worker-updater
+#    image: supahgreg/tt-rss:latest
+    # or
+    # image: ghcr.io/tt-rss/tt-rss:latest
+#    restart: unless-stopped
+    #networks: 
+    #  - rss
+#    network_mode: "service:gluetun-archival"
+#    env_file:
+#      - ${HOME_DIR}/docker/ttrss/.env
+#    volumes:
+#      - ${HOME_DIR}/docker/ttrss/data:/var/www/html
+#      - ${HOME_DIR}/docker/ttrss/config.d:/opt/tt-rss/config.d:ro
+#    depends_on:
+#      - app
+#      - gluetun-archival
+#    command: /opt/tt-rss/updater.sh
+
+#  ttrss-nginx:
+#    container_name: ttrss-nginx
+#    network_mode: "service:gluetun-archival"
+    #networks:
+    #  - proxy
+    #  - rss
+#    image: supahgreg/tt-rss-web-nginx:latest
+    # or
+    # image: ghcr.io/tt-rss/tt-rss-web-nginx:latest
+#    restart: unless-stopped
+#    env_file:
+#      - ${HOME_DIR}/docker/ttrss/.env
+#    environment:
+#      - APP_UPSTREAM=127.0.0.1
+    #ports:
+    #  - 8481:80
+#    volumes:
+#      - ${HOME_DIR}/docker/ttrss/data:/var/www/html:ro
+#    depends_on:
+#      - app
+#      - gluetun-archival
+#    labels:
+#      - "traefik.enable=true"
+#      - "traefik.http.routers.ttrss.rule=Host(`feed.${DOMAIN}`)"
+#      - "traefik.http.routers.ttrss.entrypoints=web"
+#      - "traefik.http.services.ttrss.loadbalancer.server.port=80"
+
+
+  calibre-web-books:
+    image: lscr.io/linuxserver/calibre-web:latest
+    container_name: calibre-web-books
+    environment:
+      - PUID=${UID}
+      - PGID=${GID}
+      - TZ=Europe/Madrid
+      - DOCKER_MODS=linuxserver/mods:universal-calibre #optional
+      - OAUTHLIB_RELAX_TOKEN_SCOPE=1 #optional
+    volumes:
+      - ${HOME_DIR}/docker/calibre-web/books/data:/config
+      - ${STORAGE_DRIVE}/Library:/books
+    ports:
+      - 8083:8083
+    restart: unless-stopped
+
+  calibre-web-comics:
+    image: lscr.io/linuxserver/calibre-web:latest
+    container_name: calibre-web-comics
+    environment:
+      - PUID=${UID}
+      - PGID=${GID}
+      - TZ=Europe/Madrid
+      - DOCKER_MODS=linuxserver/mods:universal-calibre #optional
+      - OAUTHLIB_RELAX_TOKEN_SCOPE=1 #optional
+    volumes:
+      - ${HOME_DIR}/docker/calibre-web/comics/data:/config
+      - ${STORAGE_DRIVE}/Library:/books
+    ports:
+      - 8082:8083
+    restart: unless-stopped
+
+
+
+#  podgrab:
+#    image: akhilrex/podgrab
+#    container_name: podgrab
+#    network_mode: "service:gluetun-archival"
+#    environment:
+#      - CHECK_FREQUENCY=240
+#      - PORT=8086
+#      - PASSWORD=${PODGRAB_PASSWORD} #username = podgrab
+#    volumes:
+#      - ${HOME_DIR}/docker/podgrab/data:/config
+#      - ${STORAGE_DRIVE}/Audio/Podcasts:/assets
+    #ports:
+    #   - 8086:8080
+#    depends_on:
+#      - gluetun-archival
+#    restart: unless-stopped
+
+
+
+  safetwitch-frontend:
+    container_name: safetwitch-frontend
+ #   hostname: safetwitch-frontend
+    restart: unless-stopped
+    network_mode: "service:gluetun-archival"
+    depends_on:
+      - gluetun-archival
+    image: codeberg.org/safetwitch/safetwitch:latest
+    #ports:
+    #  - "8280:8280"
+    environment:
+#      - SAFETWITCH_BACKEND_DOMAIN=${LAN_IP}:7100
+      - SAFETWITCH_BACKEND_DOMAIN=twitch.${DOMAIN}
+      - SAFETWITCH_INSTANCE_DOMAIN=stream.${DOMAIN}
+      #- SAFETWITCH_INSTANCE_DOMAIN=127.0.0.1
+      - SAFETWITCH_HTTPS=true
+      - SAFETWITCH_DEFAULT_LOCALE=en
+      - SAFETWITCH_FALLBACK_LOCALE=en
+
+  safetwitch-backend:
+    container_name: safetwitch-backend
+   # hostname: safetwitch-backend
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+    network_mode: "service:gluetun-archival"
+    depends_on:
+      - gluetun-archival
+    image: codeberg.org/safetwitch/safetwitch-backend:latest
+    #ports:
+    #  - "7100:7000"
+    environment:
+      - PORT=7000
+      #- URL=http://${LAN_IP}:7100
+      - URL=https://twitch.${DOMAIN}
+
+
+#  tubearchivist:
+#    container_name: tubearchivist
+#    restart: unless-stopped
+#    #network_mode: "service:gluetun-archival"
+#    image: bbilly1/tubearchivist
+#    ports:
+#      - 8001:8000
+#    volumes:
+#      - ${STORAGE_DRIVE}/Video/Videos:/youtube
+#      - ${HOME_DIR}/docker/tubearchivist/cache:/cache
+#    environment:
+#      - ES_URL=http://tubearchivist-search:9200     # needs protocol e.g. http and port
+#      - REDIS_CON=redis://tubearchivist-cache:6379
+#      - HOST_UID=${UID}
+#      - HOST_GID=${GID}
+#      - TA_HOST=http://${LAN_IP}:8000  # set your host name with protocol and port
+#      - TA_USERNAME=admin           # your initial TA credentials
+#      - TA_PASSWORD=${TUBEARCHIVIST_PASSWORD}              # your initial TA credentials
+#      - ELASTIC_PASSWORD=${TUBEARCHIVIST_ELASTIC_PASSWORD}         # set password for Elasticsearch
+#     - TZ=Europe/Madrid                 # set your time zone
+#    healthcheck:
+#      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+#      interval: 2m
+#      timeout: 10s
+#      retries: 3
+#      start_period: 30s
+#    depends_on:
+#      - tubearchivist-search
+#      - tubearchivist-cache
+#      #- gluetun-archival
+
+#  tubearchivist-cache:
+#    image: redis
+#    container_name: tubearchivist-cache
+#      #network_mode: "service:gluetun-archival"
+#    restart: unless-stopped
+#    expose:
+#      - "6379"
+#    volumes:
+#      - ${HOME_DIR}/docker/tubearchivist/redis_data:/data
+#    depends_on:
+#      - tubearchivist-search
+        #- gluetun-archival
+        
+        
+
+#  tubearchivist-search:
+#    image: elasticsearch:8.18.2         # only for amd64, or use official es 8.18.2
+#    container_name: tubearchivist-search
+#    restart: unless-stopped
+#      #network_mode: "service:gluetun-archival"
+#      #depends_on:
+#      #- gluetun-archival
+#    environment:
+#      - "ELASTIC_PASSWORD=${TUBEARCHIVIST_ELASTIC_PASSWORD}"       # matching Elasticsearch password
+#      - "ES_JAVA_OPTS=-Xms1g -Xmx1g"
+#      - "xpack.security.enabled=true"
+#      - "discovery.type=single-node"
+#      - "path.repo=/usr/share/elasticsearch/data/snapshot"
+#    ulimits:
+#      memlock:
+#        soft: -1
+#        hard: -1
+#    volumes:
+#      - ${HOME_DIR}/docker/tubearchivist/elastic_data:/usr/share/elasticsearch/data    # check for permission error when using bind mount, see readme
+#    expose:
+#      - "9200"
+
+
+
+
+
+#  archivebox:
+#    image: archivebox/archivebox:latest
+#    container_name: archivebox
+      #ports:
+      #- 8000:8000
+#    command: server --quick-init 0.0.0.0:8010
+#    volumes:
+#      - ${HOME_DIR}/docker/arhivebox/data:/data
+      # ./data/personas/Default/chrome_profile/Default:/data/personas/Default/chrome_profile/Default
+#    environment:
+#      - ADMIN_USERNAME=admin
+#      - ADMIN_PASSWORD=${ARCHIVEBOX_PASSWORD}
+#      - ALLOWED_HOSTS=*
+#      - CSRF_TRUSTED_ORIGINS=http://${LAN_IP}:8008
+#      - PUBLIC_INDEX=True
+#      - PUBLIC_SNAPSHOTS=True
+#      - PUBLIC_ADD_VIEW=False
+#      - SEARCH_BACKEND_ENGINE=sonic       # tells ArchiveBox to use sonic container below for fast search
+#      - SEARCH_BACKEND_HOST_NAME=archivebox-search
+#      - SEARCH_BACKEND_PASSWORD=${ARCHIVEBOX_SONIC_PASSWORD}
+#   restart: unless-stopped
+#    network_mode: "service:gluetun-archival"
+#    depends_on:
+#      - gluetun-archival
+      ## - PUID=911
+      ## - PGID=911
+
+      ## For options below, it's better to set in data/ArchiveBox.conf or use `docker compose run archivebox config --set SOME_KEY=someval` instead of setting here:
+      ## - MEDIA_MAX_SIZE=750m  # increase limit to allow archiving larger audio/video files
+      ## - TIMEOUT=60   # increase this number to 120+ seconds if you see many slow downloads timing out
+      ## - USER_AGENT="..."   # set a custom USER_AGENT to avoid being blocked as a bot
+
+      ## For ad-blocking during archiving, uncomment this section and the pihole service below
+      ## networks:
+      ##   - dns
+      ## dns:
+      ##   - 172.20.0.53
+      
+      
+#  archivebox-search:
+#    container_name: archivebox-search
+#    image: archivebox/sonic:latest
+#    expose:
+#      - 1491
+#    environment:
+#      - SEARCH_BACKEND_PASSWORD=${ARCHIVEBOX_SONIC_PASSWORD}
+#    volumes:
+    #- ./sonic.cfg:/etc/sonic.cfg:ro    #https://raw.githubusercontent.com/ArchiveBox/ArchiveBox/stable/etc/sonic.cfg
+#      - ${HOME_DIR}/docker/archivebox/sonic:/var/lib/sonic/store
+
+volumes:
+  searxng_cache_data:
+      
+networks:
+ # gluetun-archival:
+ #   external: true
+ # invidious:
+ #   driver: bridge
+ # rss:
+ #   driver: bridge
+  proxy:
+    external: true
+  searxng:
+    driver: bridge
+  miniflux:
+    driver: bridge
+  affine:
+    driver: bridge

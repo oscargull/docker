@@ -1,0 +1,40 @@
+[GENERAL]
+homepage = Authors
+config_tab_num = 4
+imp_preflang = en-US, en, eng, English, en-GB
+date_lang = en_GB.UTF-8
+ebook_dir = /books
+download_dir = /downloads
+
+[LOGGING]
+logdir = /config/log
+
+[TELEMETRY]
+server_id = changeme
+telemetry_server = https://lazylibrarian.telem.ch
+telemetry_enable = True
+
+[GIT]
+git_updated = 1772186719
+install_type = source DOCKER
+current_version = e7c7ce2d
+latest_version = changeme
+
+[BOK]
+bok_host = https://z-library.sk/
+bok_pass = changeme
+bok_email = changeme
+bok_remix_userid = 44964884
+bok_remix_userkey = changeme
+bok = True
+bok_dllimit = 10
+
+[POSTPROCESS]
+audiobook_dest_folder = $Author/$Title
+
+[PROWL]
+prowl_priority = -2
+
+[API]
+book_api = GoodReads
+

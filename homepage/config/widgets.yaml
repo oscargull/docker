@@ -1,0 +1,17 @@
+# https://gethomepage.dev/configs/info-widgets/
+- resources:
+    cpu: true
+    memory: true
+    disk: /
+
+- search:
+    provider: custom
+    url: http://{{HOMEPAGE_VAR_LAN_IP}}:8555/search?q=
+    target: _blank
+    focus: false
+
+- datetime:
+    locale: es
+    format:
+      dateStyle: long
+      timeStyle: short
